@@ -268,6 +268,7 @@ export function PublicNavbar({
               { href: "/", label: "Home" },
               { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
               { href: "/sitemap-crawler", label: "Sitemap Deep Crawler (NEW)" },
+              { href: "/agencies", label: "Agency Partner Directory (NEW)" },
               { href: "/#how", label: "How it works" },
               { href: "/tools", label: "Free Tools Suite" },
               { href: "/compare", label: "Competitor Battlecard" },
@@ -317,6 +318,7 @@ const FOOT_COLS: Array<{ title: string; links: Array<{ href: string; label: stri
     links: [
       { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
       { href: "/sitemap-crawler", label: "Sitemap Deep Crawler (NEW)" },
+      { href: "/agencies", label: "Agency Partners (NEW)" },
       { href: "/dashboard", label: "Workspace" },
       { href: "/dashboard?tab=editor", label: "AI article studio" },
       { href: "/dashboard?tab=whitelabel", label: "White-label reports" },

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AgencyClientProject,
   AuditReport,
   ByokConfig,
   CapturedLead,
@@ -606,6 +607,89 @@ export function getMonitoredDomains(): MonitoredDomainRecord[] {
 export function saveMonitoredDomains(domains: MonitoredDomainRecord[]): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(MONITORED_DOMAINS_STORAGE_KEY, JSON.stringify(domains));
+}
+
+const AGENCY_CLIENTS_STORAGE_KEY = "seospace_agency_clients_v1";
+const ACTIVE_CLIENT_ID_STORAGE_KEY = "seospace_active_client_id_v1";
+
+export const DEFAULT_AGENCY_CLIENTS: AgencyClientProject[] = [
+  {
+    id: "all",
+    name: "All Client Projects (Agency Portfolio)",
+    domain: "*",
+    clientEmail: "agency@seospace.pro",
+    monthlyRetainerUsd: 7200,
+    auditCount: 12,
+    primaryPillarScore: 88,
+    status: "Active",
+    createdAt: "2026-10-01T00:00:00Z",
+  },
+  {
+    id: "client-voiceone",
+    name: "Voice One Communications",
+    domain: "voice-one.com",
+    clientEmail: "contact@voice-one.com",
+    monthlyRetainerUsd: 1500,
+    auditCount: 3,
+    primaryPillarScore: 84,
+    status: "Active",
+    createdAt: "2026-10-12T00:00:00Z",
+  },
+  {
+    id: "client-stripe",
+    name: "Stripe Billing Infrastructure",
+    domain: "stripe.com",
+    clientEmail: "infra@stripe.com",
+    monthlyRetainerUsd: 3500,
+    auditCount: 5,
+    primaryPillarScore: 92,
+    status: "Active",
+    createdAt: "2026-10-20T00:00:00Z",
+  },
+  {
+    id: "client-lumina",
+    name: "Lumina Growth Partners",
+    domain: "luminaagency.com",
+    clientEmail: "ops@luminaagency.com",
+    monthlyRetainerUsd: 2200,
+    auditCount: 4,
+    primaryPillarScore: 78,
+    status: "Active",
+    createdAt: "2026-11-01T00:00:00Z",
+  },
+];
+
+export function getAgencyClients(): AgencyClientProject[] {
+  if (typeof window === "undefined") return DEFAULT_AGENCY_CLIENTS;
+  try {
+    const raw = localStorage.getItem(AGENCY_CLIENTS_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(AGENCY_CLIENTS_STORAGE_KEY, JSON.stringify(DEFAULT_AGENCY_CLIENTS));
+      return DEFAULT_AGENCY_CLIENTS;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return DEFAULT_AGENCY_CLIENTS;
+  }
+}
+
+export function saveAgencyClients(clients: AgencyClientProject[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(AGENCY_CLIENTS_STORAGE_KEY, JSON.stringify(clients));
+}
+
+export function getActiveClientId(): string {
+  if (typeof window === "undefined") return "all";
+  try {
+    return localStorage.getItem(ACTIVE_CLIENT_ID_STORAGE_KEY) || "all";
+  } catch {
+    return "all";
+  }
+}
+
+export function setActiveClientId(id: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(ACTIVE_CLIENT_ID_STORAGE_KEY, id);
 }
 
 export function getCapturedLeads(): CapturedLead[] {

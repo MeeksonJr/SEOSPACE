@@ -314,5 +314,17 @@ export interface MonitoredDomainRecord {
   active: boolean;
 }
 
+export interface AgencyClientProject {
+  id: string;
+  name: string;
+  domain: string;
+  clientEmail: string;
+  monthlyRetainerUsd: number;
+  auditCount: number;
+  primaryPillarScore: number;
+  status: "Active" | "Onboarding" | "Paused";
+  createdAt: string;
+}
+
 
 

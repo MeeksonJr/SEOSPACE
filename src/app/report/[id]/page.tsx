@@ -349,6 +349,16 @@ function ReportContent() {
               <span>PDF</span>
             </button>
 
+            <a
+              href={`/api/report/${reportId}/docx`}
+              download
+              title="Download editable Microsoft Word document (.docx)"
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Download className="w-3.5 h-3.5 text-brand" />
+              <span>DOCX</span>
+            </a>
+
             <button
               onClick={handleExportCsv}
               title="Download diagnostic checklist as CSV"

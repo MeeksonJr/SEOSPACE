@@ -49,6 +49,8 @@ import {
   deleteAuditById,
   deleteLeadById,
   findSavedAuditByUrl,
+  getActiveClientId,
+  getAgencyClients,
   getByokConfig,
   getCapturedLeads,
   getMonitoredDomains,
@@ -63,11 +65,13 @@ import {
   saveByokConfig,
   saveMonitoredDomains,
   saveWhiteLabelConfig,
+  setActiveClientId,
   syncFromServerDb,
   updateLeadStatus,
   WorkspaceUser,
 } from "@/lib/storage/workspace-store";
 import {
+  AgencyClientProject,
   AuditReport,
   ByokConfig,
   CapturedLead,
@@ -164,6 +168,8 @@ function DashboardContent() {
   const [newSerpKw, setNewSerpKw] = useState("");
   const [isTrackingSerp, setIsTrackingSerp] = useState(false);
   const [serpToast, setSerpToast] = useState<string | null>(null);
+  const [agencyClients, setAgencyClients] = useState<AgencyClientProject[]>(() => getAgencyClients());
+  const [selectedClientId, setSelectedClientId] = useState<string>(() => getActiveClientId());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [rightGraderOpen, setRightGraderOpen] = useState(true);
 
@@ -186,6 +192,8 @@ function DashboardContent() {
     setWhiteLabel(getWhiteLabelConfig());
     setByok(getByokConfig());
     setMonitoredDomains(getMonitoredDomains());
+    setAgencyClients(getAgencyClients());
+    setSelectedClientId(getActiveClientId());
 
     const loadedArticles = getSavedArticles();
     setArticles(loadedArticles);
@@ -847,6 +855,33 @@ function DashboardContent() {
           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent uppercase shrink-0">
             {user.plan}
           </span>
+        </div>
+
+        {/* Multi-Client Agency Project Switcher */}
+        <div className="mt-2.5 p-2.5 rounded-2xl bg-stage border border-line space-y-1.5">
+          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-mute">
+            <span>Active Client Scope</span>
+            <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand font-bold text-[9px]">
+              Multi-Seat
+            </span>
+          </div>
+          <select
+            value={selectedClientId}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSelectedClientId(val);
+              setActiveClientId(val);
+            }}
+            className="w-full px-2 py-1.5 rounded-xl border border-line bg-card text-ink text-xs font-semibold focus:outline-none focus:border-brand cursor-pointer"
+          >
+            {agencyClients.map((client) => (
+              <option key={client.id} value={client.id}>
+                {client.id === "all"
+                  ? "All Clients (Portfolio)"
+                  : `${client.name} ($${client.monthlyRetainerUsd}/mo)`}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Award,
   BookOpen,
   Code2,
   Compass,
@@ -135,6 +136,12 @@ const NAV_SECTIONS = [
         label: "Sitemap Deep Crawler (NEW)",
         desc: "Site-wide health audit, broken 404 links & TTFB at scale",
         icon: Layers,
+      },
+      {
+        href: "/agencies",
+        label: "Verified Agency Partners (NEW)",
+        desc: "Certified digital agencies scaling with Seospace AI",
+        icon: Award,
       },
       {
         href: "/compare",
