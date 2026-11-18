@@ -31,6 +31,7 @@ yarn-error.log*
 # env files
 .env*.local
 .env
+*.tokens.json
 
 # local database
 .data/
@@ -56,3 +57,17 @@ project_home.html
 refillme_text.txt
 .agents/
 skills-lock.json
+
+*.ps1
+check_*.js
+inspect_*.js
+read_*.js
+create_*.js
+dump_*.js
+test_*.js
+send_*.js
+audit_theory_*.js
+verify_mobile_*.js
+automation/
+jobs/
+scholarships/

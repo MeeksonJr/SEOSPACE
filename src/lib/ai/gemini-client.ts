@@ -9,7 +9,8 @@ const CANDIDATE_MODELS = [
 
 export async function generateGeminiJson<T>(
   prompt: string,
-  temperature = 0.35
+  temperature = 0.35,
+  customApiKey?: string
 ): Promise<{
   data: T | null;
   modelUsed: string;
@@ -18,6 +19,7 @@ export async function generateGeminiJson<T>(
 }> {
   const start = Date.now();
   const keys = [
+    customApiKey,
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_API_KEY_FALLBACK,
   ].filter((k, idx, arr): k is string =>

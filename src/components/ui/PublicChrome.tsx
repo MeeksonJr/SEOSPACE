@@ -176,6 +176,15 @@ export function PublicNavbar({
         {/* Desktop Navigation Links */}
         <nav className="hidden md:flex items-center gap-0.5 lg:gap-1 text-[0.8rem] font-medium min-w-0">
           <Link
+            href="/geo-tracker"
+            className="px-2.5 lg:px-3 py-1.5 rounded-full text-ink font-semibold hover:bg-stage transition-colors inline-flex items-center gap-1.5"
+          >
+            <span>GEO Tracker</span>
+            <span className="sp-pill !py-0 !px-1.5 !text-[0.62rem] !bg-brand/10 !text-brand border border-brand/30">
+              NEW
+            </span>
+          </Link>
+          <Link
             href="/tools"
             className="px-2.5 lg:px-3 py-1.5 rounded-full text-mute hover:text-ink hover:bg-stage transition-colors"
           >
@@ -257,6 +266,7 @@ export function PublicNavbar({
           <nav className="mt-8 flex flex-col">
             {[
               { href: "/", label: "Home" },
+              { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
               { href: "/#how", label: "How it works" },
               { href: "/tools", label: "Free Tools Suite" },
               { href: "/compare", label: "Competitor Battlecard" },
@@ -304,6 +314,7 @@ const FOOT_COLS: Array<{ title: string; links: Array<{ href: string; label: stri
   {
     title: "Product",
     links: [
+      { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
       { href: "/dashboard", label: "Workspace" },
       { href: "/dashboard?tab=editor", label: "AI article studio" },
       { href: "/dashboard?tab=whitelabel", label: "White-label reports" },

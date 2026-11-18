@@ -47,6 +47,7 @@ import {
   deleteAuditById,
   deleteLeadById,
   findSavedAuditByUrl,
+  getByokConfig,
   getCapturedLeads,
   getSavedArticles,
   getSavedAudits,
@@ -56,12 +57,13 @@ import {
   saveArticle,
   saveAuditReport,
   SavedArticle,
+  saveByokConfig,
   saveWhiteLabelConfig,
   syncFromServerDb,
   updateLeadStatus,
   WorkspaceUser,
 } from "@/lib/storage/workspace-store";
-import { AuditReport, CapturedLead, WhiteLabelConfig } from "@/types/audit";
+import { AuditReport, ByokConfig, CapturedLead, WhiteLabelConfig } from "@/types/audit";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
 import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
 import { PlanLockOverlay } from "@/components/dashboard/PlanLockOverlay";
@@ -136,6 +138,10 @@ function DashboardContent() {
   const [newArticlePrompt, setNewArticlePrompt] = useState("");
   const [showNewArticleModal, setShowNewArticleModal] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [byok, setByok] = useState<ByokConfig>(() => getByokConfig());
+  const [byokTesting, setByokTesting] = useState(false);
+  const [byokShowKey, setByokShowKey] = useState(false);
+  const [byokMsg, setByokMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [rightGraderOpen, setRightGraderOpen] = useState(true);
 
@@ -156,6 +162,7 @@ function DashboardContent() {
     setAudits(localAudits);
     setLeads(getCapturedLeads());
     setWhiteLabel(getWhiteLabelConfig());
+    setByok(getByokConfig());
 
     const loadedArticles = getSavedArticles();
     setArticles(loadedArticles);
@@ -632,6 +639,55 @@ function DashboardContent() {
     saveWhiteLabelConfig(whiteLabel);
     setWlSavedToast(true);
     setTimeout(() => setWlSavedToast(false), 3000);
+  }
+
+  async function handleVerifyByok() {
+    if (!byok.apiKey.trim()) {
+      setByokMsg({ text: "Please enter an API key first.", ok: false });
+      return;
+    }
+    setByokTesting(true);
+    setByokMsg(null);
+    try {
+      const res = await fetch("/api/byok/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: byok.provider, apiKey: byok.apiKey }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        const updated: ByokConfig = {
+          ...byok,
+          status: "valid",
+          isActive: true,
+          lastTestedAt: new Date().toISOString(),
+        };
+        setByok(updated);
+        saveByokConfig(updated);
+        setByokMsg({ text: data.message || "Key verified and activated!", ok: true });
+      } else {
+        const updated: ByokConfig = {
+          ...byok,
+          status: "invalid",
+          isActive: false,
+          errorMessage: data.error,
+        };
+        setByok(updated);
+        saveByokConfig(updated);
+        setByokMsg({ text: data.error || "Verification failed.", ok: false });
+      }
+    } catch {
+      setByokMsg({ text: "Network error during verification.", ok: false });
+    } finally {
+      setByokTesting(false);
+    }
+  }
+
+  function handleSaveByok(e: React.FormEvent) {
+    e.preventDefault();
+    saveByokConfig(byok);
+    setByokMsg({ text: "BYOK settings saved successfully.", ok: true });
+    setTimeout(() => setByokMsg(null), 3000);
   }
 
   function handleAddKeyword(e: React.FormEvent) {
@@ -2753,6 +2809,165 @@ function DashboardContent() {
                 </button>
               </div>
             </form>
+
+            {/* Agency BYOK Vault (Bring Your Own Key) */}
+            <div className="bg-card rounded-2xl border border-line p-6 sm:p-7 sp-card-shadow space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand/10 text-brand border border-brand/25 mb-1.5">
+                    ZERO-MARGINAL-COST ARCHITECTURE
+                  </div>
+                  <h2 className="text-xl font-bold font-display text-ink flex items-center gap-2">
+                    <Zap className="w-5 h-5 text-brand" />
+                    <span>Agency BYOK Vault (Bring Your Own Key)</span>
+                  </h2>
+                  <p className="text-xs text-mute mt-1">
+                    Connect your own Gemini or OpenAI API keys to run unlimited client audits &amp; GEO scans with 100% gross profit margin.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold border ${
+                      byok.status === "valid" && byok.isActive
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                        : byok.status === "invalid"
+                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                        : "bg-stage text-mute border-line"
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        byok.status === "valid" && byok.isActive
+                          ? "bg-emerald-500"
+                          : byok.status === "invalid"
+                          ? "bg-rose-500"
+                          : "bg-mute"
+                      }`}
+                    />
+                    {byok.status === "valid" && byok.isActive
+                      ? "BYOK Active (0 Cost to Host)"
+                      : byok.status === "invalid"
+                      ? "Invalid Key"
+                      : "Using System Keys"}
+                  </span>
+                </div>
+              </div>
+
+              {byokMsg && (
+                <div
+                  className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                    byokMsg.ok
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                      : "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  <span>{byokMsg.text}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveByok} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-ink mb-1.5">
+                      AI Provider
+                    </label>
+                    <select
+                      value={byok.provider}
+                      onChange={(e) =>
+                        setByok({
+                          ...byok,
+                          provider: e.target.value as "gemini" | "openai",
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-brand"
+                    >
+                      <option value="gemini">Google Gemini 3.5 / 3.8 (Recommended)</option>
+                      <option value="openai">OpenAI (GPT-4o / GPT-4.5)</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-bold text-ink mb-1.5 flex items-center justify-between">
+                      <span>API Secret Key</span>
+                      <button
+                        type="button"
+                        onClick={() => setByokShowKey(!byokShowKey)}
+                        className="text-[11px] text-mute hover:text-ink font-mono underline"
+                      >
+                        {byokShowKey ? "Hide key" : "Reveal key"}
+                      </button>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={byokShowKey ? "text" : "password"}
+                        value={byok.apiKey}
+                        onChange={(e) =>
+                          setByok({ ...byok, apiKey: e.target.value })
+                        }
+                        placeholder={
+                          byok.provider === "gemini"
+                            ? "AIzaSy..."
+                            : "sk-proj-..."
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-line bg-stage text-ink text-sm font-mono focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-line">
+                  <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={byok.isActive}
+                      onChange={(e) =>
+                        setByok({ ...byok, isActive: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-accent rounded"
+                    />
+                    <span>
+                      Prioritize agency custom key for all client audits &amp; GEO tracker queries
+                    </span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleVerifyByok}
+                      disabled={byokTesting}
+                      className="sp-btn sp-btn-ghost !py-2 !px-4 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {byokTesting ? (
+                        <>
+                          <Zap className="w-3.5 h-3.5 animate-spin" />
+                          <span>Testing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-3.5 h-3.5" />
+                          <span>Test Connection</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="sp-btn sp-btn-primary !py-2 !px-4 text-xs font-bold cursor-pointer"
+                    >
+                      Save BYOK Config
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <div className="p-4 rounded-xl bg-stage border border-line/80 text-[11px] text-mute space-y-1">
+                <div className="font-bold text-ink">Why Buyers &amp; Agencies Value BYOK:</div>
+                <p>
+                  BYOK shifts all LLM token consumption directly to the agency&apos;s own billing account, ensuring the platform owner maintains near-zero hosting costs ($0-$15/mo) regardless of audit volume.
+                </p>
+              </div>
+            </div>
           </div>
           )
         )}

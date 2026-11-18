@@ -2,6 +2,7 @@
 
 import {
   AuditReport,
+  ByokConfig,
   CapturedLead,
   SavedArticle,
   WhiteLabelConfig,
@@ -20,6 +21,14 @@ const LEADS_STORAGE_KEY = "seospace_captured_leads_v3";
 const USER_STORAGE_KEY = "seospace_auth_user_v3";
 const ARTICLES_STORAGE_KEY = "seospace_saved_articles_v3";
 const ADMIN_USERS_STORAGE_KEY = "seospace_admin_users_v4";
+const BYOK_STORAGE_KEY = "seospace_byok_config_v1";
+
+export const DEFAULT_BYOK_CONFIG: ByokConfig = {
+  provider: "gemini",
+  apiKey: "",
+  isActive: false,
+  status: "untested",
+};
 
 export interface WorkspaceUser {
   id: string;
@@ -459,6 +468,22 @@ export function saveWhiteLabelConfig(config: WhiteLabelConfig): void {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type: "save_whitelabel", whiteLabel: config }),
   }).catch(() => {});
+}
+
+export function getByokConfig(): ByokConfig {
+  if (typeof window === "undefined") return DEFAULT_BYOK_CONFIG;
+  try {
+    const raw = localStorage.getItem(BYOK_STORAGE_KEY);
+    if (!raw) return DEFAULT_BYOK_CONFIG;
+    return { ...DEFAULT_BYOK_CONFIG, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_BYOK_CONFIG;
+  }
+}
+
+export function saveByokConfig(config: ByokConfig): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(config));
 }
 
 export function getCapturedLeads(): CapturedLead[] {

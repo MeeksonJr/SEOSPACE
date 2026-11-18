@@ -196,3 +196,60 @@ export interface SavedArticle {
   status?: string;
 }
 
+export interface ByokConfig {
+  provider: "gemini" | "openai";
+  apiKey: string;
+  isActive: boolean;
+  status: "untested" | "valid" | "invalid";
+  lastTestedAt?: string;
+  errorMessage?: string;
+}
+
+export interface GeoEngineBreakdown {
+  score: number;
+  rank: number | null;
+  summary: string;
+  sentiment: "positive" | "neutral" | "negative";
+  citedUrls: string[];
+}
+
+export interface GeoScanResult {
+  domain: string;
+  brandName: string;
+  targetQuery: string;
+  timestamp: string;
+  overallVisibilityScore: number; // 0 - 100
+  brandMentioned: boolean;
+  recommendationRank: number | null;
+  sentiment: "positive" | "neutral" | "negative";
+  modelUsed: string;
+  latencyMs: number;
+  engines: {
+    chatgpt: GeoEngineBreakdown;
+    perplexity: GeoEngineBreakdown;
+    gemini: GeoEngineBreakdown;
+    claude: GeoEngineBreakdown;
+  };
+  competitorShareOfVoice: {
+    brand: string;
+    domain: string;
+    sharePct: number;
+    mentions: number;
+  }[];
+  sourceCitations: {
+    url: string;
+    domain: string;
+    authorityEstimate: number;
+    engine: "ChatGPT" | "Perplexity" | "Gemini" | "Claude" | "Multi-Engine";
+    quote?: string;
+  }[];
+  actionableRecommendations: {
+    title: string;
+    category: "Schema" | "Directives" | "Content" | "Authority";
+    priority: "high" | "medium" | "low";
+    codeSnippet?: string;
+    explanation: string;
+  }[];
+}
+
+

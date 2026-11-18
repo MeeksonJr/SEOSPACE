@@ -124,6 +124,12 @@ const NAV_SECTIONS = [
     heading: "Growth Tools & Competitive Intelligence",
     items: [
       {
+        href: "/geo-tracker",
+        label: "Live GEO & AI Search Tracker (NEW)",
+        desc: "ChatGPT, Perplexity & Gemini brand citations & Share-of-Voice",
+        icon: Sparkles,
+      },
+      {
         href: "/compare",
         label: "Competitor Domain Battlecard",
         desc: "Head-to-head 2-URL comparison & 1-click outrank",

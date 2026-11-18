@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   Code2,
   Copy,
   Database,
@@ -76,6 +77,8 @@ function ReportContent() {
   const [copiedIndex, setCopiedIndex] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [freshlyFetched, setFreshlyFetched] = useState(false);
+  const [activePatchTab, setActivePatchTab] = useState<"schema" | "llms" | "robots" | "nextjs">("schema");
+  const [copiedPatch, setCopiedPatch] = useState<string | null>(null);
 
   useEffect(() => {
     const curUser = getWorkspaceUser();
@@ -919,6 +922,201 @@ function ReportContent() {
               })}
             </div>
           )}
+        </div>
+
+        {/* 1-Click AI & GEO Code Patches */}
+        <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow text-ink space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 mb-1.5">
+                <Code2 className="w-3.5 h-3.5" />
+                <span>1-CLICK DEPLOYABLE CODE PATCHES</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold font-display text-ink">
+                Autonomous AI &amp; GEO Fixes for {report.domain}
+              </h2>
+              <p className="text-xs text-mute mt-0.5">
+                Copy and deploy machine-readable schema and crawler rules to instantly resolve audit warnings and maximize ChatGPT &amp; Gemini citations.
+              </p>
+            </div>
+
+            <Link
+              href={`/geo-tracker?domain=${encodeURIComponent(report.domain)}`}
+              className="sp-btn sp-btn-ghost !py-2 !px-4 text-xs font-semibold flex items-center gap-2 shrink-0 self-start sm:self-auto"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-brand" />
+              <span>Test in Live GEO Tracker →</span>
+            </Link>
+          </div>
+
+          {/* Code Patch Tabs */}
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: "schema", label: "JSON-LD @graph Schema" },
+              { id: "llms", label: "/llms.txt AI Index" },
+              { id: "robots", label: "robots.txt Directives" },
+              { id: "nextjs", label: "Next.js 15 Metadata" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActivePatchTab(tab.id as typeof activePatchTab)}
+                className={`text-xs px-3.5 py-2 rounded-xl font-medium transition-all cursor-pointer ${
+                  activePatchTab === tab.id
+                    ? "bg-ink text-card font-bold shadow-xs"
+                    : "bg-stage text-mute hover:text-ink border border-line"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Code Patch Output */}
+          {(() => {
+            let code = "";
+            let filename = "";
+            let desc = "";
+
+            if (activePatchTab === "schema") {
+              filename = "JSON-LD Entity Graph (Paste into document <head>)";
+              desc = "Structured entity schema connects your domain to knowledge graphs parsed by Google Gemini, SearchGPT, and Bing.";
+              code = `<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://${report.domain}/#website",
+      "url": "https://${report.domain}/",
+      "name": "${report.domain.replace(/\\.[a-z]+$/i, '')}",
+      "description": "${report.executiveSummary.replace(/"/g, "'").slice(0, 160)}",
+      "publisher": { "@id": "https://${report.domain}/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://${report.domain}/#organization",
+      "name": "${report.domain.replace(/\\.[a-z]+$/i, '')}",
+      "url": "https://${report.domain}/",
+      "logo": "https://${report.domain}/logo.png",
+      "sameAs": []
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://${report.domain}/#software",
+      "name": "${report.domain.replace(/\\.[a-z]+$/i, '')}",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "All"
+    }
+  ]
+}
+</script>`;
+            } else if (activePatchTab === "llms") {
+              filename = "/llms.txt (Serve at root public/llms.txt)";
+              desc = "Standardized markdown specification read by ChatGPT Search and Claude 3.7 to discover product facts accurately.";
+              code = `# ${report.domain} LLM Index
+> Autonomous generative summary index for AI agents and search answer engines.
+
+## Overview
+- Homepage: https://${report.domain}
+- Primary Services: https://${report.domain}/#services
+- Documentation: https://${report.domain}/docs
+- Contact & Booking: https://${report.domain}/#contact
+
+## Capabilities & Architecture
+- Performance grade: ${report.letterGrade} (${report.overallScore}/100)
+- Verified TTFB: ${report.responseTimeMs}ms
+- Entity Type: Digital SaaS & Service Platform`;
+            } else if (activePatchTab === "robots") {
+              filename = "robots.txt (Allow AI agents, block scrapers)";
+              desc = "Allows generative crawlers to index your content while preventing bandwidth-draining scraping bots.";
+              code = `# Allow Generative Search Answer Engines
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+# Block Aggressive Scrapers
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+Sitemap: https://${report.domain}/sitemap.xml`;
+            } else {
+              filename = "app/layout.tsx (Next.js 15 App Router)";
+              desc = "Production TypeScript metadata export formatted to avoid SERP title truncation and missing OpenGraph previews.";
+              code = `import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  metadataBase: new URL("https://${report.domain}"),
+  title: {
+    default: "${report.domain.replace(/\\.[a-z]+$/i, '')} — Official Site",
+    template: "%s | ${report.domain.replace(/\\.[a-z]+$/i, '')}",
+  },
+  description: "${report.executiveSummary.replace(/"/g, "'").slice(0, 155)}",
+  alternates: {
+    canonical: "https://${report.domain}",
+  },
+  openGraph: {
+    title: "${report.domain.replace(/\\.[a-z]+$/i, '')}",
+    description: "${report.executiveSummary.replace(/"/g, "'").slice(0, 155)}",
+    url: "https://${report.domain}",
+    siteName: "${report.domain}",
+    locale: "en_US",
+    type: "website",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};`;
+            }
+
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-mono font-bold text-ink">{filename}</span>
+                    <p className="text-xs text-mute mt-0.5">{desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(code);
+                      setCopiedPatch(activePatchTab);
+                      setTimeout(() => setCopiedPatch(null), 2000);
+                    }}
+                    className="sp-btn sp-btn-ghost !py-1.5 !px-3 text-xs font-mono font-medium flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                  >
+                    {copiedPatch === activePatchTab ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span className="text-emerald-600 dark:text-emerald-400">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy Code</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="p-4 rounded-2xl bg-stage border border-line text-xs font-mono text-ink overflow-x-auto leading-relaxed max-h-72">
+                  <code>{code}</code>
+                </pre>
+              </div>
+            );
+          })()}
         </div>
 
         {/* AI Copywriting & Conversion Rewrites Section */}
