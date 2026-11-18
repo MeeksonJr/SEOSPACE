@@ -4,7 +4,9 @@ import {
   AuditReport,
   ByokConfig,
   CapturedLead,
+  MonitoredDomainRecord,
   SavedArticle,
+  SerpKeywordItem,
   WhiteLabelConfig,
 } from "@/types/audit";
 import {
@@ -484,6 +486,126 @@ export function getByokConfig(): ByokConfig {
 export function saveByokConfig(config: ByokConfig): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(config));
+}
+
+const MONITORED_DOMAINS_STORAGE_KEY = "seospace_monitored_domains_v1";
+
+export const DEFAULT_MONITORED_DOMAINS: MonitoredDomainRecord[] = [
+  {
+    id: "mon-seospace",
+    domain: "seospace.pro",
+    brandName: "Seospace AI",
+    frequency: "daily",
+    alertEmail: "agency@seospace.pro",
+    overallVisibilityPct: 88,
+    active: true,
+    lastRunAt: "2026-11-17T12:00:00Z",
+    keywords: [
+      {
+        id: "kw-1",
+        keyword: "ai technical seo audit",
+        currentRank: 1,
+        previousRank: 2,
+        change: 1,
+        searchEngine: "Google",
+        searchVolumeMonthly: 4400,
+        rankingUrl: "https://seospace.pro",
+        topCompetitors: ["ahrefs.com", "semrush.com", "screamingfrog.co.uk"],
+        lastCheckedAt: "2026-11-17T12:00:00Z",
+      },
+      {
+        id: "kw-2",
+        keyword: "generative engine optimization software",
+        currentRank: 2,
+        previousRank: 4,
+        change: 2,
+        searchEngine: "ChatGPT",
+        searchVolumeMonthly: 6200,
+        rankingUrl: "https://seospace.pro/geo-tracker",
+        topCompetitors: ["profound.com", "peec.ai", "goodie.ai"],
+        lastCheckedAt: "2026-11-17T12:00:00Z",
+      },
+      {
+        id: "kw-3",
+        keyword: "llms.txt generator tool",
+        currentRank: 1,
+        previousRank: 1,
+        change: 0,
+        searchEngine: "Google",
+        searchVolumeMonthly: 2900,
+        rankingUrl: "https://seospace.pro/tools",
+        topCompetitors: ["github.com", "llmstxt.org", "yoast.com"],
+        lastCheckedAt: "2026-11-17T12:00:00Z",
+      },
+      {
+        id: "kw-4",
+        keyword: "white label seo report pdf",
+        currentRank: 3,
+        previousRank: 5,
+        change: 2,
+        searchEngine: "Bing",
+        searchVolumeMonthly: 1800,
+        rankingUrl: "https://seospace.pro/dashboard",
+        topCompetitors: ["agencyanalytics.com", "databox.com", "brightlocal.com"],
+        lastCheckedAt: "2026-11-17T12:00:00Z",
+      },
+    ],
+  },
+  {
+    id: "mon-voiceone",
+    domain: "voice-one.com",
+    brandName: "Voice One",
+    frequency: "weekly",
+    alertEmail: "client@voice-one.com",
+    overallVisibilityPct: 76,
+    active: true,
+    lastRunAt: "2026-11-17T10:00:00Z",
+    keywords: [
+      {
+        id: "kw-v1",
+        keyword: "24/7 medical virtual receptionist",
+        currentRank: 3,
+        previousRank: 4,
+        change: 1,
+        searchEngine: "Google",
+        searchVolumeMonthly: 3100,
+        rankingUrl: "https://voice-one.com/medical",
+        topCompetitors: ["smith.ai", "ruby.com", "answerconnect.com"],
+        lastCheckedAt: "2026-11-17T10:00:00Z",
+      },
+      {
+        id: "kw-v2",
+        keyword: "bilingual answering service for legal",
+        currentRank: 2,
+        previousRank: 2,
+        change: 0,
+        searchEngine: "Google",
+        searchVolumeMonthly: 1900,
+        rankingUrl: "https://voice-one.com/services",
+        topCompetitors: ["lexreception.com", "ruby.com", "alertcommunications.com"],
+        lastCheckedAt: "2026-11-17T10:00:00Z",
+      },
+    ],
+  },
+];
+
+export function getMonitoredDomains(): MonitoredDomainRecord[] {
+  if (typeof window === "undefined") return DEFAULT_MONITORED_DOMAINS;
+  try {
+    const raw = localStorage.getItem(MONITORED_DOMAINS_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(MONITORED_DOMAINS_STORAGE_KEY, JSON.stringify(DEFAULT_MONITORED_DOMAINS));
+      return DEFAULT_MONITORED_DOMAINS;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return DEFAULT_MONITORED_DOMAINS;
+  }
+}
+
+export function saveMonitoredDomains(domains: MonitoredDomainRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(MONITORED_DOMAINS_STORAGE_KEY, JSON.stringify(domains));
 }
 
 export function getCapturedLeads(): CapturedLead[] {

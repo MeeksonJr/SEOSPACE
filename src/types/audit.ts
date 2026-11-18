@@ -252,4 +252,67 @@ export interface GeoScanResult {
   }[];
 }
 
+export interface CrawledPageItem {
+  url: string;
+  path: string;
+  statusCode: number;
+  title: string | null;
+  titleLength: number;
+  hasMetaDescription: boolean;
+  metaDescriptionLength: number;
+  hasH1: boolean;
+  wordCount: number;
+  responseTimeMs: number;
+  isIndexable: boolean;
+  issues: string[];
+}
+
+export interface SitemapCrawlResult {
+  domain: string;
+  sitemapUrl: string;
+  crawledAt: string;
+  totalUrls: number;
+  healthScore: number;
+  statusBreakdown: {
+    ok200: number;
+    redirects3xx: number;
+    broken4xx: number;
+    serverErrors5xx: number;
+  };
+  metrics: {
+    missingTitles: number;
+    missingDescriptions: number;
+    missingH1: number;
+    slowPagesCount: number;
+    avgResponseTimeMs: number;
+  };
+  pages: CrawledPageItem[];
+}
+
+export interface SerpKeywordItem {
+  id: string;
+  keyword: string;
+  currentRank: number;
+  previousRank: number;
+  change: number;
+  searchEngine: "Google" | "Bing" | "ChatGPT";
+  searchVolumeMonthly: number;
+  rankingUrl: string;
+  topCompetitors: string[];
+  lastCheckedAt: string;
+}
+
+export interface MonitoredDomainRecord {
+  id: string;
+  domain: string;
+  brandName: string;
+  frequency: "daily" | "weekly";
+  alertEmail: string;
+  overallVisibilityPct: number;
+  keywords: SerpKeywordItem[];
+  lastRunAt: string;
+  active: boolean;
+}
+
+
 

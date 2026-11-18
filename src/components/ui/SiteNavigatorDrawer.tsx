@@ -12,6 +12,7 @@ import {
   FileText,
   Globe,
   Home,
+  Layers,
   LayoutDashboard,
   LogIn,
   Menu,
@@ -128,6 +129,12 @@ const NAV_SECTIONS = [
         label: "Live GEO & AI Search Tracker (NEW)",
         desc: "ChatGPT, Perplexity & Gemini brand citations & Share-of-Voice",
         icon: Sparkles,
+      },
+      {
+        href: "/sitemap-crawler",
+        label: "Sitemap Deep Crawler (NEW)",
+        desc: "Site-wide health audit, broken 404 links & TTFB at scale",
+        icon: Layers,
       },
       {
         href: "/compare",
