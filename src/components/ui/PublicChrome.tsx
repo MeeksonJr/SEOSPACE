@@ -269,6 +269,7 @@ export function PublicNavbar({
               { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
               { href: "/sitemap-crawler", label: "Sitemap Deep Crawler (NEW)" },
               { href: "/agencies", label: "Agency Partner Directory (NEW)" },
+              { href: "/diligence", label: "Buyer Due Diligence & Transfer" },
               { href: "/#how", label: "How it works" },
               { href: "/tools", label: "Free Tools Suite" },
               { href: "/compare", label: "Competitor Battlecard" },
@@ -349,6 +350,7 @@ const FOOT_COLS: Array<{ title: string; links: Array<{ href: string; label: stri
   {
     title: "Company",
     links: [
+      { href: "/diligence", label: "Acquisition due diligence" },
       { href: "/security", label: "Security & trust" },
       { href: "/legal/privacy", label: "Privacy & DPA" },
       { href: "/legal/terms", label: "Terms & licence" },

@@ -202,6 +202,12 @@ const NAV_SECTIONS = [
         icon: Activity,
       },
       {
+        href: "/diligence",
+        label: "Buyer Due Diligence & Transfer Runbook",
+        desc: "Asset inventory, 0-cost cloud architecture & 15-min handoff guide",
+        icon: ShieldCheck,
+      },
+      {
         href: "/security",
         label: "Security, SOC2 & Crawler Manifests",
         desc: "Live /robots.txt, /sitemap.xml, /llms.txt & RLS status",
