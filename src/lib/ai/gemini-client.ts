@@ -1,11 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
 
 const CANDIDATE_MODELS = [
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
-  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
 ];
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Gemini request timeout")), ms)
+    ),
+  ]);
+}
 
 export async function generateGeminiJson<T>(
   prompt: string,
@@ -32,14 +40,17 @@ export async function generateGeminiJson<T>(
     const ai = new GoogleGenAI({ apiKey });
     for (const model of CANDIDATE_MODELS) {
       try {
-        const res = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            temperature,
-          },
-        });
+        const res = await withTimeout(
+          ai.models.generateContent({
+            model,
+            contents: prompt,
+            config: {
+              responseMimeType: "application/json",
+              temperature,
+            },
+          }),
+          5500
+        );
 
         const rawText = res.text?.trim();
         if (!rawText) continue;

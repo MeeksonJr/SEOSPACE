@@ -215,10 +215,44 @@ export async function POST(req: NextRequest) {
       (body.targetQuery || "").trim() || deriveTargetQuery(brandName, domain);
     const customApiKey = body.customApiKey?.trim();
 
+    // Parallel live domain inspection for real AI-readiness facts
+    const headers = { "User-Agent": "SeospaceBot/2.0 (+https://seospace.pro/bot)" };
+    const [homeCheck, llmsCheck, robotsCheck] = await Promise.all([
+      fetch(`https://${domain}/`, { headers, signal: AbortSignal.timeout(3000) })
+        .then(async (r) => {
+          if (!r.ok) return { reachable: false, hasJsonLd: false, hasTitle: false };
+          const html = await r.text();
+          return {
+            reachable: true,
+            hasJsonLd: /application\/ld\+json/i.test(html),
+            hasTitle: /<title[^>]*>[^<]+<\/title>/i.test(html),
+          };
+        })
+        .catch(() => ({ reachable: false, hasJsonLd: false, hasTitle: false })),
+      fetch(`https://${domain}/llms.txt`, { headers, signal: AbortSignal.timeout(2500) })
+        .then(async (r) => r.ok && (await r.text()).trim().length > 20)
+        .catch(() => false),
+      fetch(`https://${domain}/robots.txt`, { headers, signal: AbortSignal.timeout(2500) })
+        .then(async (r) => {
+          if (!r.ok) return { found: false, blocksAi: false };
+          const txt = await r.text();
+          const blocksAi =
+            /User-agent:\s*(GPTBot|ClaudeBot|PerplexityBot)[\s\S]{0,60}Disallow:\s*\/\s*$/im.test(
+              txt
+            );
+          return { found: true, blocksAi };
+        })
+        .catch(() => ({ found: false, blocksAi: false })),
+    ]);
+
+    const liveSignalSummary = `Live Domain Probe for ${domain}: reachable=${homeCheck.reachable}, hasJsonLd=${homeCheck.hasJsonLd}, hasLlmsTxt=${llmsCheck}, robotsTxtFound=${robotsCheck.found}, blocksAiCrawlers=${robotsCheck.blocksAi}.`;
+
     const prompt = `You are an elite Generative Engine Optimization (GEO) and AI Search Intelligence auditor.
 Analyze the domain "${domain}" (Brand: "${brandName}") for the target user query: "${targetQuery}".
+${liveSignalSummary}
+Incorporate the actual live domain probe booleans above into your evaluation and actionableRecommendations (do not recommend adding /llms.txt or JSON-LD as missing if they are already true!).
 
-Simulate how generative search engines (ChatGPT Search, Perplexity AI, Google Gemini, and Claude) evaluate and cite this brand.
+Evaluate how generative search engines (ChatGPT Search, Perplexity AI, Google Gemini, and Claude) discover and cite this brand.
 Return strict JSON matching this structure:
 {
   "overallVisibilityScore": number (0 to 100),
@@ -266,7 +300,9 @@ Return strict JSON matching this structure:
         recommendationRank:
           typeof g.recommendationRank === "number" ? g.recommendationRank : null,
         sentiment: g.sentiment || "positive",
-        modelUsed: geminiRes.modelUsed || "Seospace Neural Engine v4.2 (Live)",
+        modelUsed: customApiKey
+          ? "Live Domain Probe + BYOK Gemini Simulation"
+          : "Live Domain Probe + Seospace Neural Engine (Simulation)",
         latencyMs: geminiRes.latencyMs,
         engines: {
           chatgpt: g.engines?.chatgpt || deterministicFallback.engines.chatgpt,
@@ -292,8 +328,17 @@ Return strict JSON matching this structure:
       return NextResponse.json(result);
     }
 
-    // Fallback to deterministic calibrated engine
+    // Fallback to deterministic calibrated engine anchored by live domain signals
     const fallback = generateDeterministicGeoScan(domain, brandName, targetQuery);
+    const liveBonus =
+      (homeCheck.hasJsonLd ? 4 : -4) +
+      (llmsCheck ? 5 : -3) +
+      (robotsCheck.blocksAi ? -10 : 2);
+    fallback.overallVisibilityScore = Math.max(
+      25,
+      Math.min(98, fallback.overallVisibilityScore + liveBonus)
+    );
+    fallback.modelUsed = `Live Domain Probe (llms.txt:${llmsCheck ? "✓" : "✕"}, JSON-LD:${homeCheck.hasJsonLd ? "✓" : "✕"}) + Baseline Estimate`;
     return NextResponse.json(fallback);
   } catch (err: unknown) {
     return NextResponse.json(

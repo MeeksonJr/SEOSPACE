@@ -247,172 +247,265 @@ export async function POST(req: NextRequest) {
     const planMaxUrls = quota.capabilities.sitemapMaxUrls || 10;
     const maxPages = Math.min(planMaxUrls, Math.max(5, body.maxPages || planMaxUrls));
 
-    // Attempt live fetch of sitemap.xml
-    try {
-      const sitemapUrl = `https://${domain}/sitemap.xml`;
-      const res = await fetch(sitemapUrl, {
-        headers: {
-          "User-Agent": "SeospaceBot/2.0 (+https://seospace.pro/bot)",
-        },
-        signal: AbortSignal.timeout(4500),
-      });
-
-      if (res.ok) {
-        const text = await res.text();
-        const locMatches = text.match(/<loc>([^<]+)<\/loc>/gi);
-
-        if (locMatches && locMatches.length > 0) {
-          const rawUrls = locMatches
-            .map((m) => m.replace(/<\/?loc>/gi, "").trim())
-            .filter((u) => u.startsWith("http"))
-            .slice(0, maxPages);
-
-          if (rawUrls.length >= 3) {
-            // Sample and probe URLs
-            let ok200 = 0;
-            let redirects3xx = 0;
-            let broken4xx = 0;
-            let missingTitles = 0;
-            let missingDescriptions = 0;
-            let missingH1 = 0;
-            let slowPagesCount = 0;
-            let totalResponseTime = 0;
-
-            const pages: CrawledPageItem[] = await Promise.all(
-              rawUrls.map(async (u) => {
-                const start = Date.now();
-                let status = 200;
-                let title: string | null = null;
-                let hasDesc = false;
-                let hasH1 = true;
-                const issues: string[] = [];
-
-                try {
-                  const pageRes = await fetch(u, {
-                    headers: {
-                      "User-Agent": "SeospaceBot/2.0 (+https://seospace.pro/bot)",
-                    },
-                    signal: AbortSignal.timeout(3000),
-                  });
-                  status = pageRes.status;
-                  const duration = Date.now() - start;
-
-                  if (status >= 300 && status < 400) {
-                    redirects3xx++;
-                    issues.push(`Redirect response (${status})`);
-                  } else if (status >= 400) {
-                    broken4xx++;
-                    issues.push(`Broken link response (${status})`);
-                  } else {
-                    ok200++;
-                    const html = await pageRes.text();
-                    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-                    title = titleMatch ? titleMatch[1].trim() : null;
-                    if (!title) {
-                      missingTitles++;
-                      issues.push("Missing document title tag");
-                    } else if (title.length > 60) {
-                      issues.push("Title exceeds 60 characters");
-                    }
-
-                    hasDesc = /<meta[^>]*name=["']description["'][^>]*content=["'][^"']+["']/i.test(html);
-                    if (!hasDesc) {
-                      missingDescriptions++;
-                      issues.push("Missing meta description tag");
-                    }
-
-                    hasH1 = /<h1[^>]*>([^<]+)<\/h1>/i.test(html);
-                    if (!hasH1) {
-                      missingH1++;
-                      issues.push("Missing primary H1 tag");
-                    }
-
-                    if (duration > 800) {
-                      slowPagesCount++;
-                      issues.push(`Slow server TTFB (${duration}ms)`);
-                    }
-                  }
-
-                  totalResponseTime += duration;
-
-                  const urlObj = new URL(u);
-                  return {
-                    url: u,
-                    path: urlObj.pathname || "/",
-                    statusCode: status,
-                    title: title || `${domain} — ${urlObj.pathname.replace(/^\//, "")}`,
-                    titleLength: title ? title.length : 0,
-                    hasMetaDescription: hasDesc,
-                    metaDescriptionLength: hasDesc ? 140 : 0,
-                    hasH1,
-                    wordCount: 850,
-                    responseTimeMs: duration,
-                    isIndexable: status === 200,
-                    issues,
-                  };
-                } catch {
-                  broken4xx++;
-                  const duration = Date.now() - start;
-                  totalResponseTime += duration;
-                  const urlObj = new URL(u);
-                  return {
-                    url: u,
-                    path: urlObj.pathname || "/",
-                    statusCode: 504,
-                    title: null,
-                    titleLength: 0,
-                    hasMetaDescription: false,
-                    metaDescriptionLength: 0,
-                    hasH1: false,
-                    wordCount: 0,
-                    responseTimeMs: duration,
-                    isIndexable: false,
-                    issues: ["Gateway timeout while crawling"],
-                  };
-                }
-              })
-            );
-
-            const total = pages.length;
-            const avgResponse = Math.round(totalResponseTime / Math.max(1, total));
-            const healthScore = Math.max(
-              60,
-              Math.round(100 - (broken4xx * 10 + redirects3xx * 4 + missingDescriptions * 2))
-            );
-
-            const result: SitemapCrawlResult = {
-              domain,
-              sitemapUrl,
-              crawledAt: new Date().toISOString(),
-              totalUrls: total,
-              healthScore,
-              statusBreakdown: {
-                ok200,
-                redirects3xx,
-                broken4xx,
-                serverErrors5xx: 0,
-              },
-              metrics: {
-                missingTitles,
-                missingDescriptions,
-                missingH1,
-                slowPagesCount,
-                avgResponseTimeMs: avgResponse,
-              },
-              pages,
-            };
-
-            return NextResponse.json(result);
-          }
-        }
-      }
-    } catch {
-      // Live fetch timeout/failure -> fall through to deterministic
+    function parseMetaDescriptionLength(html: string): { hasDesc: boolean; len: number } {
+      const m1 = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']*)["']/i);
+      const m2 = html.match(/<meta[^>]*content=["']([^"']*)["'][^>]*name=["']description["']/i);
+      const content = (m1?.[1] || m2?.[1] || "").trim();
+      return { hasDesc: content.length > 0, len: content.length };
     }
 
-    // High-fidelity fallback engine
+    function parseWordCount(html: string): number {
+      const stripped = html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&[a-z0-9#]+;/gi, " ");
+      return stripped.trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    async function discoverLiveUrls(targetDomain: string, cap: number): Promise<{ urls: string[]; sourceUrl: string }> {
+      const headers = { "User-Agent": "SeospaceBot/2.0 (+https://seospace.pro/bot)" };
+      const candidates: string[] = [`https://${targetDomain}/sitemap.xml`];
+
+      // Check robots.txt for Sitemap directives
+      try {
+        const robotsRes = await fetch(`https://${targetDomain}/robots.txt`, {
+          headers,
+          signal: AbortSignal.timeout(2500),
+        });
+        if (robotsRes.ok) {
+          const rText = await robotsRes.text();
+          for (const line of rText.split("\n")) {
+            const match = line.match(/^Sitemap:\s*(https?:\/\/\S+)/i);
+            if (match?.[1] && !candidates.includes(match[1].trim())) {
+              candidates.push(match[1].trim());
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      for (const smUrl of candidates) {
+        try {
+          const res = await fetch(smUrl, { headers, signal: AbortSignal.timeout(4000) });
+          if (!res.ok) continue;
+          const text = await res.text();
+          const locs = (text.match(/<loc>([^<]+)<\/loc>/gi) || [])
+            .map((m) => m.replace(/<\/?loc>/gi, "").trim())
+            .filter((u) => u.startsWith("http"));
+
+          if (locs.length > 0) {
+            // If sitemapindex points to nested .xml sitemaps, fetch the first nested one
+            const childSitemap = locs.find((u) => u.endsWith(".xml"));
+            if (text.includes("<sitemapindex") && childSitemap) {
+              try {
+                const subRes = await fetch(childSitemap, { headers, signal: AbortSignal.timeout(3500) });
+                if (subRes.ok) {
+                  const subText = await subRes.text();
+                  const subLocs = (subText.match(/<loc>([^<]+)<\/loc>/gi) || [])
+                    .map((m) => m.replace(/<\/?loc>/gi, "").trim())
+                    .filter((u) => u.startsWith("http") && !u.endsWith(".xml"));
+                  if (subLocs.length > 0) {
+                    return { urls: subLocs.slice(0, cap), sourceUrl: childSitemap };
+                  }
+                }
+              } catch {
+                // fall through
+              }
+            }
+            const pageLocs = locs.filter((u) => !u.endsWith(".xml")).slice(0, cap);
+            if (pageLocs.length > 0) {
+              return { urls: pageLocs, sourceUrl: smUrl };
+            }
+          }
+        } catch {
+          // try next sitemap candidate
+        }
+      }
+
+      // Fallback: Extract internal same-origin links directly from homepage HTML
+      try {
+        const homeUrl = `https://${targetDomain}/`;
+        const homeRes = await fetch(homeUrl, { headers, signal: AbortSignal.timeout(4000) });
+        if (homeRes.ok) {
+          const html = await homeRes.text();
+          const found = new Set<string>([homeUrl]);
+          const hrefMatches = html.matchAll(/href=["']([^"'#]+)["']/gi);
+          for (const m of hrefMatches) {
+            const raw = m[1].trim();
+            if (!raw || raw.startsWith("mailto:") || raw.startsWith("tel:") || raw.startsWith("javascript:")) continue;
+            try {
+              const abs = new URL(raw, homeUrl);
+              if (abs.hostname.replace(/^www\./, "") === targetDomain && !/\.(png|jpg|jpeg|svg|webp|css|js|ico|pdf)$/i.test(abs.pathname)) {
+                found.add(`${abs.origin}${abs.pathname}`);
+                if (found.size >= cap) break;
+              }
+            } catch {
+              // skip invalid URL
+            }
+          }
+          if (found.size >= 1) {
+            return { urls: Array.from(found).slice(0, cap), sourceUrl: homeUrl };
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      return { urls: [], sourceUrl: `https://${targetDomain}/sitemap.xml` };
+    }
+
+    try {
+      const { urls: rawUrls, sourceUrl: sitemapUrl } = await discoverLiveUrls(domain, maxPages);
+
+      if (rawUrls.length >= 1) {
+        let ok200 = 0;
+        let redirects3xx = 0;
+        let broken4xx = 0;
+        let missingTitles = 0;
+        let missingDescriptions = 0;
+        let missingH1 = 0;
+        let slowPagesCount = 0;
+        let totalResponseTime = 0;
+
+        const pages: CrawledPageItem[] = await Promise.all(
+          rawUrls.map(async (u) => {
+            const start = Date.now();
+            let status = 200;
+            let title: string | null = null;
+            let hasDesc = false;
+            let metaDescLen = 0;
+            let hasH1 = false;
+            let words = 0;
+            const issues: string[] = [];
+
+            try {
+              const pageRes = await fetch(u, {
+                headers: {
+                  "User-Agent": "SeospaceBot/2.0 (+https://seospace.pro/bot)",
+                },
+                signal: AbortSignal.timeout(3500),
+              });
+              status = pageRes.status;
+              const duration = Date.now() - start;
+
+              if (status >= 300 && status < 400) {
+                redirects3xx++;
+                issues.push(`Redirect response (${status})`);
+              } else if (status >= 400) {
+                broken4xx++;
+                issues.push(`Broken link response (${status})`);
+              } else {
+                ok200++;
+                const html = await pageRes.text();
+                const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+                title = titleMatch ? titleMatch[1].trim() : null;
+                if (!title) {
+                  missingTitles++;
+                  issues.push("Missing document title tag");
+                } else if (title.length > 60) {
+                  issues.push("Title exceeds 60 characters");
+                }
+
+                const meta = parseMetaDescriptionLength(html);
+                hasDesc = meta.hasDesc;
+                metaDescLen = meta.len;
+                if (!hasDesc) {
+                  missingDescriptions++;
+                  issues.push("Missing meta description tag");
+                }
+
+                hasH1 = /<h1[^>]*>[\s\S]*?<\/h1>/i.test(html);
+                if (!hasH1) {
+                  missingH1++;
+                  issues.push("Missing primary H1 tag");
+                }
+
+                words = parseWordCount(html);
+
+                if (duration > 800) {
+                  slowPagesCount++;
+                  issues.push(`Slow server TTFB (${duration}ms)`);
+                }
+              }
+
+              totalResponseTime += duration;
+              const urlObj = new URL(u);
+              return {
+                url: u,
+                path: urlObj.pathname || "/",
+                statusCode: status,
+                title,
+                titleLength: title ? title.length : 0,
+                hasMetaDescription: hasDesc,
+                metaDescriptionLength: metaDescLen,
+                hasH1,
+                wordCount: words,
+                responseTimeMs: duration,
+                isIndexable: status === 200,
+                issues,
+              };
+            } catch {
+              broken4xx++;
+              const duration = Date.now() - start;
+              totalResponseTime += duration;
+              const urlObj = new URL(u);
+              return {
+                url: u,
+                path: urlObj.pathname || "/",
+                statusCode: 504,
+                title: null,
+                titleLength: 0,
+                hasMetaDescription: false,
+                metaDescriptionLength: 0,
+                hasH1: false,
+                wordCount: 0,
+                responseTimeMs: duration,
+                isIndexable: false,
+                issues: ["Gateway timeout while crawling"],
+              };
+            }
+          })
+        );
+
+        const total = pages.length;
+        const avgResponse = Math.round(totalResponseTime / Math.max(1, total));
+        const healthScore = Math.max(
+          20,
+          Math.round(100 - (broken4xx * 10 + redirects3xx * 4 + missingDescriptions * 2 + missingTitles * 3))
+        );
+
+        return NextResponse.json({
+          domain,
+          sitemapUrl,
+          crawledAt: new Date().toISOString(),
+          totalUrls: total,
+          healthScore,
+          isSimulatedFallback: false,
+          statusBreakdown: {
+            ok200,
+            redirects3xx,
+            broken4xx,
+            serverErrors5xx: 0,
+          },
+          metrics: {
+            missingTitles,
+            missingDescriptions,
+            missingH1,
+            slowPagesCount,
+            avgResponseTimeMs: avgResponse,
+          },
+          pages,
+        });
+      }
+    } catch {
+      // Fall through to simulated fallback if remote completely blocked/unreachable
+    }
+
     const fallback = generateDeterministicCrawl(domain);
-    return NextResponse.json(fallback);
+    return NextResponse.json({ ...fallback, isSimulatedFallback: true });
   } catch (err: unknown) {
     return NextResponse.json(generateDeterministicCrawl("seospace.pro"));
   }
