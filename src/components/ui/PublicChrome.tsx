@@ -5,6 +5,11 @@ import Link from "next/link";
 import { SeospaceLogo } from "@/components/ui/SeospaceLogo";
 import { MotionEffects } from "@/components/ui/Motion";
 import { triggerSiteNavigator } from "@/components/ui/SiteNavigatorDrawer";
+import {
+  fetchServerSessionUser,
+  logoutWorkspaceUser,
+  WorkspaceUser,
+} from "@/lib/storage/workspace-store";
 
 const THEME_STORAGE_KEY = "seospace_theme_mode";
 
@@ -157,6 +162,21 @@ export function PublicNavbar({
   badgeText?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<WorkspaceUser | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchServerSessionUser().then((u) => {
+      if (active && u?.authenticated) {
+        setAuthUser(u);
+      } else if (active) {
+        setAuthUser(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -164,6 +184,11 @@ export function PublicNavbar({
       document.body.style.overflow = "";
     };
   }, [open]);
+
+  const workspaceHref =
+    authUser && authUser.onboardingComplete === false
+      ? "/onboarding"
+      : "/dashboard";
 
   return (
     <header className="sticky top-0 z-50 px-2.5 sm:px-4 lg:px-6 pt-2.5 sm:pt-3 w-full max-w-full">
@@ -220,19 +245,47 @@ export function PublicNavbar({
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeToggleButton isDark={isDark} onToggle={onToggleTheme} />
 
-          <Link
-            href="/login"
-            className="hidden lg:inline-flex px-2.5 py-1.5 text-[0.8rem] font-medium text-ink hover:underline underline-offset-4"
-          >
-            Sign in
-          </Link>
+          {authUser ? (
+            <>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logoutWorkspaceUser();
+                  setAuthUser(null);
+                }}
+                className="hidden lg:inline-flex px-2.5 py-1.5 text-[0.8rem] font-medium text-mute hover:text-ink cursor-pointer"
+              >
+                Sign out
+              </button>
+              <Link
+                href={workspaceHref}
+                className="sp-btn sp-btn-primary !py-1.5 !px-3 sm:!px-3.5 !text-xs hidden sm:inline-flex"
+              >
+                <span>
+                  {authUser.onboardingComplete === false
+                    ? "Finish setup"
+                    : "Dashboard"}
+                </span>{" "}
+                <span aria-hidden>→</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="hidden lg:inline-flex px-2.5 py-1.5 text-[0.8rem] font-medium text-ink hover:underline underline-offset-4"
+              >
+                Sign in
+              </Link>
 
-          <Link
-            href="/signup"
-            className="sp-btn sp-btn-primary !py-1.5 !px-3 sm:!px-3.5 !text-xs hidden sm:inline-flex"
-          >
-            <span>Start free</span> <span aria-hidden>→</span>
-          </Link>
+              <Link
+                href="/signup"
+                className="sp-btn sp-btn-primary !py-1.5 !px-3 sm:!px-3.5 !text-xs hidden sm:inline-flex"
+              >
+                <span>Start free</span> <span aria-hidden>→</span>
+              </Link>
+            </>
+          )}
 
           <button
             type="button"
@@ -272,8 +325,20 @@ export function PublicNavbar({
               { href: "/compare", label: "Competitor Battlecard" },
               { href: "/docs", label: "REST API Docs" },
               { href: "/#pricing", label: "Plans & Pricing" },
-              { href: "/login", label: "Sign in" },
-              { href: "/signup", label: "Create Free Account →" },
+              ...(authUser
+                ? [
+                    {
+                      href: workspaceHref,
+                      label:
+                        authUser.onboardingComplete === false
+                          ? "Finish Setup →"
+                          : "Open Dashboard →",
+                    },
+                  ]
+                : [
+                    { href: "/login", label: "Sign in" },
+                    { href: "/signup", label: "Create Free Account →" },
+                  ]),
             ].map((n, i) => (
               <Link
                 key={n.href + n.label}
