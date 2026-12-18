@@ -19,7 +19,14 @@ export async function GET(req: NextRequest) {
   const found = await findAuditInServerDbAsync(query);
   if (found) {
     const session = getSessionFromRequest(req);
+    const hasAnonPreviewCookie = Boolean(req.cookies.get(ANON_COOKIE_NAME)?.value);
     const isPublicSample = Boolean(SAMPLE_AUDITS[found.id]);
+    if (!session && !isPublicSample && !hasAnonPreviewCookie) {
+      return NextResponse.json(
+        { error: "Authentication required to view saved custom reports.", code: "AUTH_REQUIRED" },
+        { status: 401 }
+      );
+    }
     return NextResponse.json({
       report: found,
       cached: true,

@@ -1,9 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { generateGeminiJson } from "@/lib/ai/gemini-client";
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+import { verifyAdminRequest } from "@/lib/auth/session";
 
-export async function GET() {
-  const start = Date.now();
+export async function GET(req: NextRequest) {
+  if (!verifyAdminRequest(req)) {
+    return NextResponse.json(
+      { error: "Administrator authentication required." },
+      { status: 401 }
+    );
+  }
+
   const { data, latencyMs } = await generateGeminiJson<{
     status: string;
   }>(`Return ONLY valid JSON: {"status": "online"}`, 0.1);

@@ -1,7 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const gate = checkAndConsumeServerQuota(req, "widgetCrm", { consume: false });
+    if (!gate.allowed) {
+      return NextResponse.json(
+        { error: gate.error, code: gate.code },
+        { status: gate.status }
+      );
+    }
+
     const { webhookUrl } = await req.json();
 
     if (!webhookUrl || typeof webhookUrl !== "string" || !/^https?:\/\//i.test(webhookUrl)) {

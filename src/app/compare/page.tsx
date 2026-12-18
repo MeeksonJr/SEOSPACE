@@ -78,18 +78,32 @@ function CompareContent() {
     );
 
     try {
-      const [resA, resB] = await Promise.all([
+      const [rawA, rawB] = await Promise.all([
         fetch("/api/audit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: urlA.trim(), forceRefresh: refresh }),
-        }).then((r) => r.json()),
+        }),
         fetch("/api/audit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: urlB.trim(), forceRefresh: refresh }),
-        }).then((r) => r.json()),
+        }),
       ]);
+
+      if (rawA.status === 401 || rawB.status === 401) {
+        setStatusMessage("Sign in or create a free account to compare custom domains.");
+        window.location.href = `/signup?next=${encodeURIComponent("/compare")}`;
+        return;
+      }
+
+      if (rawA.status === 403 || rawB.status === 403) {
+        setShowUpgradeModal(true);
+        setStatusMessage("Monthly audit quota reached. Upgrade your plan to run more comparisons.");
+        return;
+      }
+
+      const [resA, resB] = await Promise.all([rawA.json(), rawB.json()]);
 
       if (resA?.report && resB?.report) {
         const repA: AuditReport = resA.report;

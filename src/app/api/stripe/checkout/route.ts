@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
+import { getSessionFromRequest } from "@/lib/auth/session";
 
 export async function POST(req: NextRequest) {
   try {
-    const { planId, billingCycle = "monthly", email } = await req.json();
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json(
+        {
+          error: "Please sign in or create an account before purchasing a plan.",
+          code: "AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
+
+    const { planId, billingCycle = "monthly" } = await req.json();
 
     const selectedPlan =
       PRICING_PLANS.find((p) => p.id === planId) || PRICING_PLANS[1];
@@ -25,31 +37,39 @@ export async function POST(req: NextRequest) {
       req.headers.get("origin") ||
       "https://seospace.pro";
 
-    // If STRIPE_SECRET_KEY is configured, create a custom Checkout Session
     if (stripeSecret && stripeSecret.startsWith("sk_") && priceId) {
       const stripe = new Stripe(stripeSecret);
-      const session = await stripe.checkout.sessions.create({
+      const checkoutSession = await stripe.checkout.sessions.create({
         mode: "subscription",
         payment_method_types: ["card"],
-        customer_email: email || undefined,
+        customer_email: session.email,
+        client_reference_id: session.sub,
+        metadata: {
+          userId: session.sub,
+          email: session.email,
+          planId: selectedPlan.id,
+        },
         line_items: [{ price: priceId, quantity: 1 }],
         allow_promotion_codes: true,
         success_url: `${appUrl}/dashboard?upgraded=${selectedPlan.id}`,
-        cancel_url: `${appUrl}/#pricing`,
+        cancel_url: `${appUrl}/dashboard?tab=billing`,
       });
 
-      if (session.url) {
-        return NextResponse.json({ url: session.url, mode: "stripe-session" });
+      if (checkoutSession.url) {
+        return NextResponse.json({
+          url: checkoutSession.url,
+          mode: "stripe-session",
+        });
       }
     }
 
-    // Otherwise use our live Hosted Stripe Payment Link
-    const urlWithParams = email
-      ? `${directPaymentLink}?prefilled_email=${encodeURIComponent(email)}`
-      : directPaymentLink;
+    // Fallback to Hosted Stripe Payment Link with prefilled email + client_reference_id
+    const url = new URL(directPaymentLink);
+    url.searchParams.set("prefilled_email", session.email);
+    url.searchParams.set("client_reference_id", session.sub);
 
     return NextResponse.json({
-      url: urlWithParams,
+      url: url.toString(),
       mode: "stripe-payment-link",
     });
   } catch (err: unknown) {

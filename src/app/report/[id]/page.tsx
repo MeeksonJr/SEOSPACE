@@ -396,7 +396,13 @@ function ReportContent() {
             </button>
 
             <button
-              onClick={() => window.print()}
+              onClick={() => {
+                if (!user.authenticated) {
+                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                  return;
+                }
+                window.print();
+              }}
               className="px-3 py-1.5 rounded-xl bg-[#f3f0e8] text-[#141413] hover:bg-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition shadow-xs"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -413,7 +419,13 @@ function ReportContent() {
             </button>
 
             <button
-              onClick={handleExportCsv}
+              onClick={() => {
+                if (!user.authenticated) {
+                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                  return;
+                }
+                handleExportCsv();
+              }}
               title="Download diagnostic checklist as CSV"
               className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
@@ -422,7 +434,13 @@ function ReportContent() {
             </button>
 
             <button
-              onClick={handleExportJson}
+              onClick={() => {
+                if (!user.authenticated) {
+                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                  return;
+                }
+                handleExportJson();
+              }}
               title="Download complete audit payload as JSON"
               className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
