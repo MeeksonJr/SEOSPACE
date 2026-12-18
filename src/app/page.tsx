@@ -284,7 +284,7 @@ export default function LandingPage() {
                     ))}
                   </div>
                   <div className="text-xs text-mute font-medium">
-                    <strong className="text-ink font-semibold">2,400+ agencies</strong> scaling client SEO with white-label deliverables
+                    <strong className="text-ink font-semibold">Live 35-point DOM, DNS &amp; GEO audits</strong> with white-label PDF &amp; DOCX deliverables
                   </div>
                 </div>
               </div>
@@ -454,7 +454,9 @@ export default function LandingPage() {
                     <p className="text-xs sm:text-sm text-mute leading-relaxed">{item.desc}</p>
                   </div>
                   <div className="pt-4 border-t border-line text-xs font-mono text-ink font-semibold flex items-center justify-between">
-                    <span>Explore in demo</span>
+                    <Link href="/signup" className="hover:text-accent transition-colors">
+                      Start free audit
+                    </Link>
                     <span>→</span>
                   </div>
                 </div>

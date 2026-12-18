@@ -228,10 +228,10 @@ export function PublicNavbar({
           </Link>
 
           <Link
-            href="/dashboard"
+            href="/signup"
             className="sp-btn sp-btn-primary !py-1.5 !px-3 sm:!px-3.5 !text-xs hidden sm:inline-flex"
           >
-            <span>Live demo</span> <span aria-hidden>↗</span>
+            <span>Start free</span> <span aria-hidden>→</span>
           </Link>
 
           <button
@@ -266,19 +266,14 @@ export function PublicNavbar({
           <nav className="mt-8 flex flex-col">
             {[
               { href: "/", label: "Home" },
-              { href: "/geo-tracker", label: "GEO & AI Search Tracker (NEW)" },
-              { href: "/sitemap-crawler", label: "Sitemap Deep Crawler (NEW)" },
-              { href: "/agencies", label: "Agency Partner Directory (NEW)" },
-              { href: "/diligence", label: "Buyer Due Diligence & Transfer" },
-              { href: "/#how", label: "How it works" },
-              { href: "/tools", label: "Free Tools Suite" },
+              { href: "/geo-tracker", label: "GEO AI Search Tracker" },
+              { href: "/sitemap-crawler", label: "XML Sitemap Crawler" },
+              { href: "/tools", label: "Free SEO & DNS Tools" },
               { href: "/compare", label: "Competitor Battlecard" },
-              { href: "/docs", label: "Developer REST API" },
-              { href: "/widget", label: "Embeddable Widget" },
-              { href: "/security", label: "Security & Trust" },
+              { href: "/docs", label: "REST API Docs" },
               { href: "/#pricing", label: "Plans & Pricing" },
-              { href: "/dashboard", label: "Open Workspace Demo ↗" },
               { href: "/login", label: "Sign in" },
+              { href: "/signup", label: "Create Free Account →" },
             ].map((n, i) => (
               <Link
                 key={n.href + n.label}
@@ -383,11 +378,11 @@ export function PublicFooter({
                 Scan any website in seconds, ship the fixes with AI, and hand clients a report that carries your brand, not ours.
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link href="/dashboard" className="sp-btn sp-btn-accent">
-                  Open live demo <span aria-hidden>↗</span>
+                <Link href="/signup" className="sp-btn sp-btn-accent">
+                  Create free account <span aria-hidden>→</span>
                 </Link>
-                <Link href="/signup" className="sp-btn sp-btn-ghost !text-[#f3f0e8] !border-[#f3f0e8]/50 hover:!bg-[#f3f0e8] hover:!text-[#141413]">
-                  Start free
+                <Link href="/login" className="sp-btn sp-btn-ghost !text-[#f3f0e8] !border-[#f3f0e8]/50 hover:!bg-[#f3f0e8] hover:!text-[#141413]">
+                  Sign in
                 </Link>
               </div>
             </div>

@@ -126,15 +126,15 @@ const NAV_SECTIONS = [
     heading: "Growth Tools & Competitive Intelligence",
     items: [
       {
-        href: "/geo-tracker",
-        label: "Live GEO & AI Search Tracker (NEW)",
-        desc: "ChatGPT, Perplexity & Gemini brand citations & Share-of-Voice",
+        href: "/dashboard?tab=geo",
+        label: "GEO & AI Search Visibility",
+        desc: "ChatGPT, Perplexity & Gemini citations inside workspace",
         icon: Sparkles,
       },
       {
-        href: "/sitemap-crawler",
-        label: "Sitemap Deep Crawler (NEW)",
-        desc: "Site-wide health audit, broken 404 links & TTFB at scale",
+        href: "/dashboard?tab=crawler",
+        label: "Sitemap Deep Crawler",
+        desc: "Site-wide status codes, broken 404 links & TTFB inside workspace",
         icon: Layers,
       },
       {
@@ -228,7 +228,7 @@ const NAV_SECTIONS = [
       {
         href: "/login",
         label: "Sign In / Switch Account",
-        desc: "Password, Magic Link & 1-Click Demo sandbox",
+        desc: "Email & Password, Magic Link, and Google SSO",
         icon: LogIn,
       },
       {

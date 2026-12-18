@@ -85,10 +85,14 @@ import {
 import { PRICING_PLANS } from "@/lib/stripe/plans";
 import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
 import { PlanLockOverlay } from "@/components/dashboard/PlanLockOverlay";
+import { EmbeddedGeoPanel } from "@/components/dashboard/EmbeddedGeoPanel";
+import { EmbeddedCrawlerPanel } from "@/components/dashboard/EmbeddedCrawlerPanel";
 import { checkAuditQuota, saveWorkspaceUser } from "@/lib/storage/workspace-store";
 
 type DashboardTab =
   | "overview"
+  | "crawler"
+  | "geo"
   | "editor"
   | "whitelabel"
   | "widget"
@@ -258,7 +262,7 @@ function DashboardContent() {
     const tabParam = (rawTab === "leads" ? "widget" : rawTab) as DashboardTab;
     if (
       tabParam &&
-      ["overview", "editor", "whitelabel", "widget", "serp", "billing"].includes(
+      ["overview", "crawler", "geo", "editor", "whitelabel", "widget", "serp", "billing"].includes(
         tabParam
       )
     ) {
@@ -917,6 +921,13 @@ function DashboardContent() {
           <nav className="space-y-1">
             {[
               { id: "overview", label: "Home & Intelligence", icon: Home },
+              { id: "crawler", label: "Sitemap Crawler", icon: Layers },
+              { id: "geo", label: "GEO AI Visibility", icon: Sparkles },
+              {
+                id: "serp",
+                label: `SERP & Keywords (${monitoredDomains[0]?.keywords?.length || 4})`,
+                icon: TrendingUp,
+              },
               {
                 id: "editor",
                 label: `AI Articles (${articles.length})`,
@@ -924,18 +935,13 @@ function DashboardContent() {
               },
               {
                 id: "whitelabel",
-                label: "White-Label Branding",
+                label: "White-Label & BYOK",
                 icon: Palette,
               },
               {
                 id: "widget",
                 label: `Lead CRM (${leads.length})`,
                 icon: Users,
-              },
-              {
-                id: "serp",
-                label: `SERP & Keywords (${monitoredDomains[0]?.keywords?.length || 4})`,
-                icon: TrendingUp,
               },
               { id: "billing", label: "Billing & Plans", icon: CreditCard },
             ].map((item) => {
@@ -968,7 +974,7 @@ function DashboardContent() {
 
         <div className="space-y-1 pt-2 border-t border-line">
           <div className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-mute mb-1">
-            Platform Pages
+            Quick Tools &amp; Outputs
           </div>
           <Link
             href={
@@ -978,31 +984,7 @@ function DashboardContent() {
             className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
           >
             <HelpCircle className="w-4 h-4 text-mute shrink-0" />
-            <span className="truncate">Latest Audited Report</span>
-          </Link>
-          <Link
-            href={`/article/${activeArticleId}`}
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <Eye className="w-4 h-4 text-mute shrink-0" />
-            <span className="truncate">Shareable Article View</span>
-          </Link>
-          <Link
-            href="/sitemap-crawler"
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <Layers className="w-4 h-4 text-brand shrink-0" />
-            <span className="truncate">Sitemap Deep Crawler</span>
-          </Link>
-          <Link
-            href="/geo-tracker"
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <Sparkles className="w-4 h-4 text-brand shrink-0" />
-            <span className="truncate">GEO &amp; AI Search Tracker</span>
+            <span className="truncate">Latest Audit Report</span>
           </Link>
           <Link
             href="/compare"
@@ -1018,7 +1000,7 @@ function DashboardContent() {
             className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
           >
             <Code className="w-4 h-4 text-accent shrink-0" />
-            <span className="truncate">Free SEO &amp; DNS Tools</span>
+            <span className="truncate">Schema &amp; DNS Tools</span>
           </Link>
           <Link
             href="/docs"
@@ -1026,7 +1008,7 @@ function DashboardContent() {
             className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
           >
             <LayoutGrid className="w-4 h-4 text-cobalt shrink-0" />
-            <span className="truncate">REST API Playground</span>
+            <span className="truncate">REST API Docs</span>
           </Link>
         </div>
 
@@ -1221,10 +1203,16 @@ function DashboardContent() {
             <span className="text-xs font-bold text-ink truncate">
               {activeTab === "overview"
                 ? "Executive Intelligence"
+                : activeTab === "crawler"
+                ? "XML Sitemap Deep Crawler"
+                : activeTab === "geo"
+                ? "GEO & AI Search Visibility"
+                : activeTab === "serp"
+                ? "SERP & Keyword Monitor"
                 : activeTab === "editor"
                 ? "AI SEO Content Studio"
                 : activeTab === "whitelabel"
-                ? "White-Label PDF Branding"
+                ? "White-Label PDF & BYOK Vault"
                 : activeTab === "widget"
                 ? "Lead Capture CRM"
                 : "Subscription & Stripe Billing"}
@@ -3687,6 +3675,52 @@ function DashboardContent() {
               );
             })()}
           </div>
+        )}
+
+        {/* ============================================================
+            TAB: EMBEDDED SITEMAP CRAWLER & GEO TRACKER
+           ============================================================ */}
+        {activeTab === "crawler" && (
+          <EmbeddedCrawlerPanel
+            defaultDomain={
+              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+                ? agencyClients.find((c) => c.id === selectedClientId)?.domain
+                : user.primaryDomain || "seospace.pro"
+            }
+            plan={user.plan}
+            onQuotaExceeded={(featureName) =>
+              setUpgradeModalConfig({
+                isOpen: true,
+                reason: "audit_limit",
+                lockedFeatureName: featureName,
+                targetPlan: "pro",
+                currentPlan: user.plan,
+                creditsUsed: user.creditsUsed,
+                creditsLimit: user.creditsLimit,
+              })
+            }
+          />
+        )}
+
+        {activeTab === "geo" && (
+          <EmbeddedGeoPanel
+            defaultDomain={
+              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+                ? agencyClients.find((c) => c.id === selectedClientId)?.domain
+                : user.primaryDomain || "seospace.pro"
+            }
+            onQuotaExceeded={(featureName) =>
+              setUpgradeModalConfig({
+                isOpen: true,
+                reason: "audit_limit",
+                lockedFeatureName: featureName,
+                targetPlan: "pro",
+                currentPlan: user.plan,
+                creditsUsed: user.creditsUsed,
+                creditsLimit: user.creditsLimit,
+              })
+            }
+          />
         )}
 
         {/* ============================================================
