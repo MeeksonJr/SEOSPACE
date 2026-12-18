@@ -57,43 +57,34 @@ export default function AdminPortalPage() {
   const [testingHealth, setTestingHealth] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = sessionStorage.getItem("seospace_admin_authed");
-      if (stored === "true") {
-        setIsAdminAuthorized(true);
-      }
-    }
+    fetch("/api/admin/auth", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.authenticated) {
+          setIsAdminAuthorized(true);
+          hydrateAdminData();
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    // 1. Initial hydration from local workspace store
-    setUsers(getAdminUsers());
+  function hydrateAdminData() {
     setTotalAudits(getSavedAudits().length);
     setTotalLeads(getCapturedLeads().length);
     setTotalArticles(getSavedArticles().length);
     runLiveSystemDiagnostic();
 
-    // 2. Fetch live users from Supabase PostgreSQL via /api/auth
-    fetch("/api/auth")
+    fetch("/api/auth", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data?.users) && data.users.length > 0) {
-          const local = getAdminUsers();
-          const seen = new Set<string>();
-          const merged: WorkspaceUser[] = [];
-          for (const u of [...data.users, ...local]) {
-            if (!u || !u.email) continue;
-            const em = u.email.toLowerCase();
-            if (!seen.has(em)) {
-              seen.add(em);
-              merged.push(u);
-            }
-          }
-          setUsers(merged);
+        if (Array.isArray(data?.users)) {
+          setUsers(data.users);
         }
       })
       .catch(() => {});
 
-    // 3. Sync live audits, articles, leads counts from Supabase via /api/db
-    fetch("/api/db")
+    fetch("/api/db", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data?.audits)) setTotalAudits(data.audits.length);
@@ -101,7 +92,7 @@ export default function AdminPortalPage() {
         if (Array.isArray(data?.leads)) setTotalLeads(data.leads.length);
       })
       .catch(() => {});
-  }, []);
+  }
 
   async function runLiveSystemDiagnostic() {
     setTestingHealth(true);
@@ -114,7 +105,7 @@ export default function AdminPortalPage() {
     }
   }
 
-  function cycleUserPlan(user: WorkspaceUser) {
+  async function cycleUserPlan(user: WorkspaceUser) {
     const nextPlan: WorkspaceUser["plan"] =
       user.plan === "starter"
         ? "pro"
@@ -130,14 +121,12 @@ export default function AdminPortalPage() {
     const nextList = upsertAdminUser(updatedUser);
     setUsers(nextList);
 
-    // Sync updated plan to Supabase PostgreSQL in background
-    fetch("/api/auth", {
+    await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "sync",
+        action: "admin_update_plan",
         email: user.email,
-        name: user.name,
         plan: nextPlan,
       }),
     }).catch(() => {});
@@ -148,34 +137,38 @@ export default function AdminPortalPage() {
     }
   }
 
-  function handleVerifyPasskey(e?: React.FormEvent) {
+  async function handleVerifyPasskey(e?: React.FormEvent) {
     if (e) e.preventDefault();
-    const clean = passkeyInput.trim().toLowerCase();
-    if (clean === "seospace2026" || clean === "admin" || clean === "owner") {
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("seospace_admin_authed", "true");
+    setAuthError(null);
+    const clean = passkeyInput.trim();
+    if (!clean) {
+      setAuthError("Please enter your administrator passkey.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passkey: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.authenticated) {
+        setAuthError(data?.error || "Invalid administrator passkey.");
+        return;
       }
       setIsAdminAuthorized(true);
-      setAuthError(null);
-    } else {
-      setAuthError("Incorrect authorization passkey. Enter 'seospace2026' or use 1-click buyer demo access below.");
+      setPasskeyInput("");
+      hydrateAdminData();
+    } catch {
+      setAuthError("Could not reach admin authentication service.");
     }
   }
 
-  function handleQuickDemoAccess() {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("seospace_admin_authed", "true");
-    }
-    setIsAdminAuthorized(true);
-    setAuthError(null);
-  }
-
-  function handleLockConsole() {
-    if (typeof window !== "undefined") {
-      sessionStorage.removeItem("seospace_admin_authed");
-    }
+  async function handleLockConsole() {
+    await fetch("/api/admin/auth", { method: "DELETE" }).catch(() => {});
     setIsAdminAuthorized(false);
     setPasskeyInput("");
+    setUsers([]);
   }
 
   const totalMrr = users.reduce(
@@ -233,7 +226,7 @@ export default function AdminPortalPage() {
                     type="password"
                     value={passkeyInput}
                     onChange={(e) => setPasskeyInput(e.target.value)}
-                    placeholder="Enter passkey (e.g. seospace2026)"
+                    placeholder="Enter server ADMIN_PASSKEY"
                     className="w-full px-4 py-3 rounded-xl border border-line bg-stage text-ink text-xs font-mono focus:outline-hidden focus:border-accent transition"
                     autoFocus
                   />
@@ -255,17 +248,8 @@ export default function AdminPortalPage() {
               </button>
             </form>
 
-            <div className="pt-2 border-t border-line space-y-3">
-              <div className="text-[11px] text-mute font-medium">
-                Evaluating Seospace AI on Flippa?
-              </div>
-              <button
-                type="button"
-                onClick={handleQuickDemoAccess}
-                className="w-full py-2.5 px-3.5 rounded-xl border border-line bg-stage hover:bg-card text-ink text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>⚡ 1-Click Accredited Buyer Access</span>
-              </button>
+            <div className="pt-3 border-t border-line text-[11px] text-mute leading-relaxed">
+              Protected by server-side HMAC admin cookie verification (<code className="font-mono text-ink">ADMIN_PASSKEY</code>). Unauthenticated access is blocked.
             </div>
           </div>
         </main>

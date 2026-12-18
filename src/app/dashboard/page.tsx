@@ -45,9 +45,11 @@ import { SegmentedGauge } from "@/components/ui/SegmentedGauge";
 import { OpenSiteNavigatorButton } from "@/components/ui/SiteNavigatorDrawer";
 import { usePublicTheme, ThemeToggleButton } from "@/components/ui/PublicChrome";
 import {
+  DEFAULT_DEMO_USER,
   deleteArticle,
   deleteAuditById,
   deleteLeadById,
+  fetchServerSessionUser,
   findSavedAuditByUrl,
   getActiveClientId,
   getAgencyClients,
@@ -59,6 +61,7 @@ import {
   getWhiteLabelConfig,
   getWorkspaceUser,
   gradeArticleReal,
+  logoutWorkspaceUser,
   saveArticle,
   saveAuditReport,
   SavedArticle,
@@ -110,15 +113,8 @@ function DashboardContent() {
     creditsLimit?: number;
   }>({ isOpen: false });
   const [upgradedToast, setUpgradedToast] = useState<string | null>(null);
-  const [user, setUser] = useState<WorkspaceUser>({
-    id: "usr-owner",
-    name: "Zaim Maulana",
-    email: "zaim@seospace.io",
-    plan: "agency",
-    creditsUsed: 4,
-    creditsLimit: 999,
-    joined: "Oct 2026",
-  });
+  const [authChecking, setAuthChecking] = useState(true);
+  const [user, setUser] = useState<WorkspaceUser>(DEFAULT_DEMO_USER);
   const [audits, setAudits] = useState<AuditReport[]>([]);
   const [leads, setLeads] = useState<CapturedLead[]>([]);
   const [whiteLabel, setWhiteLabel] = useState<WhiteLabelConfig>(
@@ -183,28 +179,55 @@ function DashboardContent() {
     setLinkedAuditId(art.linkedAuditId || "");
   }
 
-  // Load persisted data on mount + sync with server database (/api/db)
+  // Strict server session guard + hydrate persisted workspace data
   useEffect(() => {
-    setUser(getWorkspaceUser());
-    const localAudits = getSavedAudits();
-    setAudits(localAudits);
-    setLeads(getCapturedLeads());
-    setWhiteLabel(getWhiteLabelConfig());
-    setByok(getByokConfig());
-    setMonitoredDomains(getMonitoredDomains());
-    setAgencyClients(getAgencyClients());
-    setSelectedClientId(getActiveClientId());
+    let cancelled = false;
 
-    const loadedArticles = getSavedArticles();
-    setArticles(loadedArticles);
-    if (loadedArticles[0]) {
-      loadArticleIntoState(loadedArticles[0]);
+    async function initWorkspace() {
+      const srvUser = await fetchServerSessionUser();
+      if (cancelled) return;
+
+      if (!srvUser || !srvUser.authenticated) {
+        router.replace("/login?next=/dashboard");
+        return;
+      }
+
+      if (srvUser.onboardingComplete === false) {
+        router.replace("/onboarding");
+        return;
+      }
+
+      setUser(srvUser);
+      setAuthChecking(false);
+
+      const localAudits = getSavedAudits();
+      setAudits(localAudits);
+      setLeads(getCapturedLeads());
+      setWhiteLabel(getWhiteLabelConfig());
+      setByok(getByokConfig());
+      setMonitoredDomains(getMonitoredDomains());
+      setAgencyClients(getAgencyClients());
+      setSelectedClientId(getActiveClientId());
+
+      const loadedArticles = getSavedArticles();
+      setArticles(loadedArticles);
+      if (loadedArticles[0]) {
+        loadArticleIntoState(loadedArticles[0]);
+      }
+
+      syncFromServerDb().then(({ audits: srvAudits, articles: srvArticles }) => {
+        if (!cancelled) {
+          setAudits(srvAudits);
+          setArticles(srvArticles);
+        }
+      });
     }
 
-    syncFromServerDb().then(({ audits: srvAudits, articles: srvArticles }) => {
-      setAudits(srvAudits);
-      setArticles(srvArticles);
-    });
+    initWorkspace();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Handle URL query params (?tab=editor&articleId=... or ?tab=editor&keyword=...&domain=...&auditId=...&autoGenerate=1)
@@ -1107,15 +1130,31 @@ function DashboardContent() {
             </div>
           </div>
         </div>
-        <Link
-          href="/login"
-          className="text-[10px] font-semibold text-mute hover:text-ink shrink-0 ml-2"
+        <button
+          type="button"
+          onClick={async () => {
+            await logoutWorkspaceUser();
+            router.push("/login");
+          }}
+          className="text-[10px] font-semibold text-mute hover:text-ink shrink-0 ml-2 cursor-pointer"
         >
           Sign Out
-        </Link>
+        </button>
       </div>
     </div>
   );
+
+  if (authChecking) {
+    return (
+      <div className="sp-page min-h-screen bg-paper text-ink flex flex-col items-center justify-center p-6 font-sans">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="w-6 h-6 animate-spin text-accent" />
+          <div className="text-sm font-bold font-display">Verifying Seospace session...</div>
+          <p className="text-xs text-mute">Checking server credentials &amp; active plan quotas</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="sp-page min-h-screen lg:h-screen lg:overflow-hidden bg-paper flex flex-col lg:flex-row text-ink font-sans transition-colors duration-300">

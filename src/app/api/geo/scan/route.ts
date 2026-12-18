@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateGeminiJson } from "@/lib/ai/gemini-client";
 import { GeoScanResult } from "@/types/audit";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
 function cleanDomain(input: string): string {
   let d = (input || "").trim().toLowerCase();
@@ -192,6 +193,21 @@ function generateDeterministicGeoScan(
 
 export async function POST(req: NextRequest) {
   try {
+    const quota = checkAndConsumeServerQuota(req, "geoScans");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: quota.error,
+          code: quota.code,
+          authRequired: quota.code === "AUTH_REQUIRED",
+          quotaExceeded: quota.code === "QUOTA_EXCEEDED",
+          used: quota.used,
+          limit: quota.limit,
+        },
+        { status: quota.status }
+      );
+    }
+
     const body = await req.json();
     const domain = cleanDomain(body.domain);
     const brandName = (body.brandName || "").trim() || deriveBrandName(domain);

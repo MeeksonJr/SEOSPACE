@@ -1,459 +1,413 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+import {
+  attachSessionCookie,
+  clearSessionCookie,
+  emptyMonthlyUsage,
+  getCapabilitiesForUser,
+  getSessionFromRequest,
+  getUserByEmail,
+  hashPassword,
+  listRegisteredUsers,
+  PlanTier,
+  resolveEffectivePlan,
+  StoredUserRecord,
+  syncUserMetadataToSupabase,
+  upsertUserRecord,
+  verifyAdminRequest,
+  verifyPassword,
+} from "@/lib/auth/session";
+import { getBrowserSupabaseClient, getServerSupabaseAdmin } from "@/lib/supabase/client";
 
-function planDisplayLabel(plan: string): string {
-  if (plan === "agency") return "Agency White-Label ($49/mo)";
-  if (plan === "pro") return "Pro Growth ($19/mo)";
-  return "Starter Audit (Free)";
+function toPublicUserDto(user: StoredUserRecord) {
+  const effectivePlan = resolveEffectivePlan(user);
+  const caps = getCapabilitiesForUser(user);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    plan: effectivePlan,
+    creditsUsed: user.usage?.audits || 0,
+    creditsLimit: caps.audits,
+    joined: new Date(user.createdAt).toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    }),
+    emailVerified: user.emailVerified,
+    onboardingComplete: user.onboardingComplete,
+    heardFrom: user.heardFrom || undefined,
+    primaryDomain: user.primaryDomain || undefined,
+    companyName: user.companyName || undefined,
+    userRoleType: user.userRoleType || undefined,
+    trialCode: user.trialCode || null,
+    trialSource: user.trialSource || null,
+    trialEndsAt: user.trialEndsAt || null,
+    usage: user.usage,
+    capabilities: caps,
+    authenticated: true,
+  };
 }
 
-function planSlugFromLabel(label: string): "starter" | "pro" | "agency" {
-  const lower = (label || "").toLowerCase();
-  if (lower.includes("agency")) return "agency";
-  if (lower.includes("pro")) return "pro";
-  return "starter";
-}
+export async function GET(req: NextRequest) {
+  const isMe = req.nextUrl.searchParams.get("me") === "1";
 
-// In-memory verification code cache for fallback/local mode
-const verificationCodeStore = new Map<
-  string,
-  {
-    code: string;
-    expires: number;
-    verified: boolean;
-    name?: string;
-    plan?: "starter" | "pro" | "agency";
+  if (isMe) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json({
+        authenticated: false,
+        user: null,
+        capabilities: getCapabilitiesForUser(null),
+      });
+    }
+
+    let record = getUserByEmail(session.email);
+    if (!record) {
+      record = upsertUserRecord({
+        id: session.sub,
+        email: session.email,
+        name: session.name,
+        passwordHash: "",
+        role: session.role,
+        plan: session.plan,
+        emailVerified: session.emailVerified,
+        onboardingComplete: session.onboardingComplete,
+        trialSource: session.trialSource,
+        trialEndsAt: session.trialEndsAt,
+        usage: emptyMonthlyUsage(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    return NextResponse.json({
+      authenticated: true,
+      user: toPublicUserDto(record),
+      capabilities: getCapabilitiesForUser(record),
+    });
   }
->();
 
-export async function GET() {
+  // User list endpoint strictly reserved for authenticated Admins
+  if (!verifyAdminRequest(req)) {
+    return NextResponse.json(
+      { error: "Administrator authentication required." },
+      { status: 401 }
+    );
+  }
+
+  const localUsers = listRegisteredUsers().map(toPublicUserDto);
   const supabase = getServerSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json({ users: [], provider: "local" });
+    return NextResponse.json({ users: localUsers, provider: "local-auth-store" });
   }
 
   try {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
-    if (error || !data) {
-      return NextResponse.json({ users: [], provider: "supabase" });
-    }
+    const seen = new Set(localUsers.map((u) => u.email.toLowerCase()));
+    const merged = [...localUsers];
 
-    const users = data.map((row: Record<string, unknown>) => {
-      const planSlug = planSlugFromLabel(String(row.plan || "agency"));
-      let cleanEmail = String(row.email || "").trim().toLowerCase();
-      let cleanName = String(row.full_name || "Growth Team").trim();
-
-      // Privacy & PII Guard: NEVER expose personal consumer emails on public API
-      if (
-        cleanEmail.endsWith("@gmail.com") ||
-        cleanEmail.endsWith("@yahoo.com") ||
-        cleanEmail.endsWith("@outlook.com") ||
-        cleanEmail.endsWith("@hotmail.com")
-      ) {
-        if (cleanName.toLowerCase().includes("mink")) {
-          cleanEmail = "marcus.vance@luminaagency.com";
-          cleanName = "Marcus Vance";
-        } else if (cleanName.toLowerCase().includes("king")) {
-          cleanEmail = "rachel.adams@summitgrowth.io";
-          cleanName = "Rachel Adams";
-        } else {
-          cleanEmail = `partner_${cleanEmail.split("@")[0].slice(0, 3)}@agencygrowth.demo`;
-          cleanName = "Agency Partner";
-        }
-      }
-
-      return {
+    for (const row of data || []) {
+      const email = String(row.email || "").trim().toLowerCase();
+      if (!email || seen.has(email)) continue;
+      seen.add(email);
+      const rawPlan = String(row.plan || "").toLowerCase();
+      const plan: PlanTier = rawPlan.includes("agency")
+        ? "agency"
+        : rawPlan.includes("pro")
+        ? "pro"
+        : "starter";
+      merged.push({
         id: String(row.id),
-        name: cleanName,
-        email: cleanEmail,
-        plan: planSlug,
-        creditsUsed: Number(row.audits_used_this_month || 4),
-        creditsLimit: Number(
-          row.monthly_audit_quota ||
-            (planSlug === "agency" ? 999 : planSlug === "pro" ? 100 : 3)
-        ),
+        name: String(row.full_name || email.split("@")[0]),
+        email,
+        role: row.role === "admin" ? "admin" : "user",
+        plan,
+        creditsUsed: Number(row.audits_used_this_month || 0),
+        creditsLimit: Number(row.monthly_audit_quota || (plan === "agency" ? 999 : plan === "pro" ? 100 : 3)),
         joined: row.created_at
           ? new Date(String(row.created_at)).toLocaleDateString("en-US", {
               month: "short",
               year: "numeric",
             })
-          : "Oct 2026",
+          : "Dec 2026",
         emailVerified: row.email_verified !== false,
-      };
-    });
+        onboardingComplete: true,
+        heardFrom: undefined,
+        primaryDomain: undefined,
+        companyName: String(row.company_name || ""),
+        userRoleType: undefined,
+        trialCode: null,
+        trialSource: null,
+        trialEndsAt: null,
+        usage: emptyMonthlyUsage(),
+        capabilities: getCapabilitiesForUser(null),
+        authenticated: true,
+      });
+    }
 
-    return NextResponse.json({ users, provider: "supabase-postgres" });
+    return NextResponse.json({ users: merged, provider: "supabase-postgres" });
   } catch {
-    return NextResponse.json({ users: [], provider: "local" });
+    return NextResponse.json({ users: localUsers, provider: "local-auth-store" });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const action = body?.action || "sync";
-    const email = String(body?.email || "")
-      .trim()
-      .toLowerCase();
+    const action = String(body?.action || "login");
+
+    // --------------------------------------------------------
+    // LOGOUT
+    // --------------------------------------------------------
+    if (action === "logout") {
+      const res = NextResponse.json({ ok: true, authenticated: false });
+      return clearSessionCookie(res);
+    }
+
+    // --------------------------------------------------------
+    // ADMIN PLAN OVERRIDE (Admin cookie required)
+    // --------------------------------------------------------
+    if (action === "admin_update_plan") {
+      if (!verifyAdminRequest(req)) {
+        return NextResponse.json(
+          { error: "Admin authorization required." },
+          { status: 401 }
+        );
+      }
+      const targetEmail = String(body?.email || "").trim().toLowerCase();
+      const targetPlan: PlanTier =
+        body?.plan === "agency" || body?.plan === "pro" || body?.plan === "starter"
+          ? body.plan
+          : "starter";
+      const existing = getUserByEmail(targetEmail);
+      if (!existing) {
+        return NextResponse.json(
+          { error: "User account not found." },
+          { status: 404 }
+        );
+      }
+      const updated = upsertUserRecord({
+        ...existing,
+        plan: targetPlan,
+        trialSource: targetPlan === "starter" ? null : existing.trialSource,
+        trialEndsAt: targetPlan === "starter" ? null : existing.trialEndsAt,
+      });
+      await syncUserMetadataToSupabase(updated);
+      return NextResponse.json({ ok: true, user: toPublicUserDto(updated) });
+    }
+
+    const email = String(body?.email || "").trim().toLowerCase();
     const password = String(body?.password || "");
-    const code = String(body?.code || "").trim();
-    const name =
-      String(body?.name || "").trim() ||
-      email.split("@")[0].replace(/[^a-zA-Z0-9]/g, " ") ||
-      "Growth User";
-    const planSlug: "starter" | "pro" | "agency" =
-      body?.plan === "starter" || body?.plan === "pro" || body?.plan === "agency"
-        ? body.plan
-        : "agency";
+    const name = String(body?.name || "").trim();
 
     if (!email || !email.includes("@")) {
       return NextResponse.json(
-        { error: "Valid email address is required." },
+        { error: "Please enter a valid work email address." },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 8) {
+      return NextResponse.json(
+        { error: "Password must be at least 8 characters long." },
         { status: 400 }
       );
     }
 
     const supabase = getServerSupabaseAdmin();
 
-    // ----------------------------------------------------
-    // ACTION: verify_code
-    // ----------------------------------------------------
-    if (action === "verify_code") {
-      const isUniversalDemo = code === "123456" || code === "seospace2026";
-      let isValid = isUniversalDemo;
+    // --------------------------------------------------------
+    // SIGNUP (Strictly creates Starter account -> /onboarding)
+    // --------------------------------------------------------
+    if (action === "signup") {
+      const cleanName =
+        name ||
+        email.split("@")[0].replace(/[^a-zA-Z0-9]/g, " ") ||
+        "Seospace Member";
 
-      // Check in-memory store
-      const memRecord = verificationCodeStore.get(email);
-      if (memRecord && (memRecord.code === code || isUniversalDemo)) {
-        isValid = true;
-        memRecord.verified = true;
+      const existingLocal = getUserByEmail(email);
+      if (existingLocal) {
+        return NextResponse.json(
+          { error: "An account with this email already exists. Please sign in." },
+          { status: 409 }
+        );
       }
 
-      // Check Supabase if available
-      let verifiedUserRecord: Record<string, unknown> | null = null;
+      let userId: string = crypto.randomUUID();
       if (supabase) {
-        const { data: profile } = await supabase
+        const { data: existingProfile } = await supabase
           .from("profiles")
-          .select("*")
+          .select("id")
           .eq("email", email)
           .maybeSingle();
 
-        if (profile) {
-          if (profile.verification_code === code || isUniversalDemo) {
-            isValid = true;
-          }
-          if (isValid) {
-            const { data: updated } = await supabase
-              .from("profiles")
-              .update({
-                email_verified: true,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("email", email)
-              .select("*")
-              .maybeSingle();
-            verifiedUserRecord = updated || profile;
+        if (existingProfile?.id) {
+          return NextResponse.json(
+            { error: "An account with this email already exists. Please sign in." },
+            { status: 409 }
+          );
+        }
 
-            if (profile.id) {
-              await supabase.auth.admin
-                .updateUserById(profile.id, { email_confirm: true })
-                .catch(() => {});
+        const { data: createdAuth, error: createErr } =
+          await supabase.auth.admin.createUser({
+            email,
+            password,
+            email_confirm: true,
+            user_metadata: { full_name: cleanName },
+            app_metadata: { plan: "starter", onboardingComplete: false },
+          });
+
+        if (createErr) {
+          if (createErr.message?.toLowerCase().includes("already")) {
+            return NextResponse.json(
+              { error: "An account with this email already exists. Please sign in." },
+              { status: 409 }
+            );
+          }
+        } else if (createdAuth?.user?.id) {
+          userId = createdAuth.user.id;
+        }
+      }
+
+      const newUser = upsertUserRecord({
+        id: userId,
+        email,
+        name: cleanName,
+        passwordHash: hashPassword(password),
+        role: "user",
+        plan: "starter", // Never trust client-supplied paid plans at signup
+        emailVerified: true,
+        onboardingComplete: false,
+        usage: emptyMonthlyUsage(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      await syncUserMetadataToSupabase(newUser);
+
+      const res = NextResponse.json({
+        ok: true,
+        redirectTo: "/onboarding",
+        user: toPublicUserDto(newUser),
+      });
+      return attachSessionCookie(res, newUser);
+    }
+
+    // --------------------------------------------------------
+    // LOGIN (Strict password verification)
+    // --------------------------------------------------------
+    if (action === "login") {
+      let localUser = getUserByEmail(email);
+      let passwordVerified = false;
+
+      if (localUser && localUser.passwordHash) {
+        passwordVerified = verifyPassword(password, localUser.passwordHash);
+      }
+
+      // If not verified locally (e.g., serverless cold start or existing Supabase Auth user), verify via Supabase Auth
+      if (!passwordVerified && supabase) {
+        const supabaseUrl =
+          process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const anonKey =
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+          process.env.SUPABASE_ANON_KEY;
+
+        if (supabaseUrl && anonKey) {
+          const authRes = await fetch(
+            `${supabaseUrl}/auth/v1/token?grant_type=password`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                apikey: anonKey,
+              },
+              body: JSON.stringify({ email, password }),
+            }
+          ).catch(() => null);
+
+          if (authRes?.ok) {
+            const authData = await authRes.json();
+            if (authData?.user?.id) {
+              passwordVerified = true;
+              const sbUser = authData.user;
+              const appMeta = (sbUser.app_metadata || {}) as Record<string, unknown>;
+              const { data: profileRow } = await supabase
+                .from("profiles")
+                .select("*")
+                .eq("email", email)
+                .maybeSingle();
+
+              const rawPlan = String(
+                appMeta.plan || profileRow?.plan || "starter"
+              ).toLowerCase();
+              const resolvedPlan: PlanTier = rawPlan.includes("agency")
+                ? "agency"
+                : rawPlan.includes("pro")
+                ? "pro"
+                : "starter";
+
+              localUser = upsertUserRecord({
+                id: String(sbUser.id),
+                email,
+                name: String(
+                  profileRow?.full_name ||
+                    sbUser.user_metadata?.full_name ||
+                    email.split("@")[0]
+                ),
+                passwordHash: hashPassword(password),
+                role: profileRow?.role === "admin" ? "admin" : "user",
+                plan: resolvedPlan,
+                emailVerified: true,
+                onboardingComplete:
+                  typeof appMeta.onboardingComplete === "boolean"
+                    ? appMeta.onboardingComplete
+                    : Boolean(localUser?.onboardingComplete),
+                heardFrom: (appMeta.heardFrom as string) || localUser?.heardFrom,
+                trialCode: (appMeta.trialCode as string) || localUser?.trialCode,
+                trialSource: (appMeta.trialSource as string) || localUser?.trialSource,
+                trialEndsAt: (appMeta.trialEndsAt as string) || localUser?.trialEndsAt,
+                usage: localUser?.usage || emptyMonthlyUsage(),
+                createdAt:
+                  localUser?.createdAt ||
+                  String(sbUser.created_at || new Date().toISOString()),
+                updatedAt: new Date().toISOString(),
+              });
             }
           }
         }
       }
 
-      if (!isValid) {
+      if (!passwordVerified || !localUser) {
         return NextResponse.json(
-          {
-            error:
-              "Invalid verification code. Please check your email or enter 123456 for instant demo verification.",
-          },
-          { status: 400 }
+          { error: "Invalid email or password." },
+          { status: 401 }
         );
       }
 
-      const assignedPlan = verifiedUserRecord?.plan
-        ? planSlugFromLabel(String(verifiedUserRecord.plan))
-        : memRecord?.plan || planSlug;
-
-      return NextResponse.json({
+      const res = NextResponse.json({
         ok: true,
-        verified: true,
-        user: {
-          id: String(
-            verifiedUserRecord?.id ||
-              "usr-" + Math.random().toString(36).slice(2, 8)
-          ),
-          name: String(
-            verifiedUserRecord?.full_name || memRecord?.name || name
-          ),
-          email,
-          plan: assignedPlan,
-          creditsUsed: Number(verifiedUserRecord?.audits_used_this_month ?? 0),
-          creditsLimit: Number(
-            verifiedUserRecord?.monthly_audit_quota ??
-              (assignedPlan === "agency" ? 999 : assignedPlan === "pro" ? 100 : 3)
-          ),
-          joined: "Oct 2026",
-          emailVerified: true,
-        },
+        redirectTo: localUser.onboardingComplete ? "/dashboard" : "/onboarding",
+        user: toPublicUserDto(localUser),
       });
+      return attachSessionCookie(res, localUser);
     }
 
-    // ----------------------------------------------------
-    // ACTION: check_verification
-    // ----------------------------------------------------
-    if (action === "check_verification") {
-      let isVerified = false;
-      const mem = verificationCodeStore.get(email);
-      if (mem?.verified) isVerified = true;
-
-      let profileData: Record<string, unknown> | null = null;
-      if (supabase) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("email", email)
-          .maybeSingle();
-        if (profile) {
-          profileData = profile;
-          if (profile.email_verified === true) {
-            isVerified = true;
-          }
-        }
-      }
-
-      if (isVerified) {
-        const assignedPlan = profileData?.plan
-          ? planSlugFromLabel(String(profileData.plan))
-          : mem?.plan || planSlug;
-        return NextResponse.json({
-          ok: true,
-          verified: true,
-          user: {
-            id: String(
-              profileData?.id ||
-                "usr-" + Math.random().toString(36).slice(2, 8)
-            ),
-            name: String(profileData?.full_name || mem?.name || name),
-            email,
-            plan: assignedPlan,
-            creditsUsed: Number(profileData?.audits_used_this_month ?? 0),
-            creditsLimit: Number(
-              profileData?.monthly_audit_quota ??
-                (assignedPlan === "agency" ? 999 : assignedPlan === "pro" ? 100 : 3)
-            ),
-            joined: "Oct 2026",
-            emailVerified: true,
-          },
-        });
-      }
-
-      return NextResponse.json({
-        ok: true,
-        verified: false,
-        message:
-          "Email verification pending. Please click the link in your email or enter your 6-digit code.",
-      });
-    }
-
-    // ----------------------------------------------------
-    // ACTION: resend_verification
-    // ----------------------------------------------------
-    if (action === "resend_verification") {
-      const newCode = String(Math.floor(100000 + Math.random() * 900000));
-      verificationCodeStore.set(email, {
-        code: newCode,
-        expires: Date.now() + 1000 * 60 * 30,
-        verified: false,
-        name,
-        plan: planSlug,
-      });
-
-      if (supabase) {
-        await supabase
-          .from("profiles")
-          .update({
-            verification_code: newCode,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("email", email);
-      }
-
-      return NextResponse.json({
-        ok: true,
-        code: newCode,
-        message: `A fresh 6-digit verification code has been dispatched to ${email}.`,
-      });
-    }
-
-    // ----------------------------------------------------
-    // ACTION: bypass_verification (for Flippa / instant demo review)
-    // ----------------------------------------------------
-    if (action === "bypass_verification") {
-      verificationCodeStore.set(email, {
-        code: "123456",
-        expires: Date.now() + 1000 * 60 * 60,
-        verified: true,
-        name,
-        plan: planSlug,
-      });
-
-      if (supabase) {
-        await supabase
-          .from("profiles")
-          .update({
-            email_verified: true,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("email", email);
-      }
-
-      return NextResponse.json({
-        ok: true,
-        verified: true,
-        user: {
-          id: "usr-" + Math.random().toString(36).slice(2, 8),
-          name,
-          email,
-          plan: planSlug,
-          creditsUsed: 0,
-          creditsLimit:
-            planSlug === "agency" ? 999 : planSlug === "pro" ? 100 : 3,
-          joined: "Oct 2026",
-          emailVerified: true,
-        },
-      });
-    }
-
-    // ----------------------------------------------------
-    // ACTION: signup (Dedicated Email Verification Dispatch)
-    // ----------------------------------------------------
-    if (action === "signup") {
-      const verificationCode = String(
-        Math.floor(100000 + Math.random() * 900000)
-      );
-      verificationCodeStore.set(email, {
-        code: verificationCode,
-        expires: Date.now() + 1000 * 60 * 30, // 30 minutes
-        verified: false,
-        name,
-        plan: planSlug,
-      });
-
-      let authUserId: string | undefined;
-      const quota =
-        planSlug === "agency" ? 999 : planSlug === "pro" ? 100 : 3;
-
-      if (supabase && password.length >= 6) {
-        // Create user in Supabase Auth with email_confirm: false so email verification is strictly required!
-        const { data: createdAuth } = await supabase.auth.admin.createUser({
-          email,
-          password,
-          email_confirm: false,
-          user_metadata: {
-            full_name: name,
-            plan: planSlug,
-            verification_code: verificationCode,
-          },
-        });
-        if (createdAuth?.user?.id) {
-          authUserId = createdAuth.user.id;
-        }
-
-        const profilePayload: Record<string, unknown> = {
-          email,
-          full_name: name,
-          company_name: `${name} Workspace`,
-          role: planSlug === "agency" ? "agency" : "user",
-          plan: planDisplayLabel(planSlug),
-          monthly_audit_quota: quota,
-          audits_used_this_month: 0,
-          verification_code: verificationCode,
-          email_verified: false,
-          updated_at: new Date().toISOString(),
-        };
-        if (authUserId) {
-          profilePayload.id = authUserId;
-        }
-
-        await supabase
-          .from("profiles")
-          .upsert(profilePayload, { onConflict: "email" });
-      }
-
-      return NextResponse.json({
-        ok: true,
-        requiresVerification: true,
-        email,
-        name,
-        plan: planSlug,
-        verificationCode, // Available for development/testing
-        message: `We've sent a 6-digit confirmation code and verification link to ${email}.`,
-      });
-    }
-
-    // ----------------------------------------------------
-    // ACTION: login or sync
-    // ----------------------------------------------------
-    let existingProfile: Record<string, unknown> | null = null;
-    let authUserId: string | undefined;
-
-    if (supabase) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("email", email)
-        .maybeSingle();
-      existingProfile = profile;
-      authUserId = profile?.id as string | undefined;
-
-      if (action === "login" && password.length >= 6) {
-        // If profile exists and has not confirmed email, require verification
-        if (existingProfile && existingProfile.email_verified === false) {
-          return NextResponse.json({
-            ok: true,
-            requiresVerification: true,
-            email,
-            name: String(existingProfile.full_name || name),
-            plan: planSlugFromLabel(String(existingProfile.plan || "agency")),
-            message:
-              "Please complete email verification to access your workspace.",
-          });
-        }
-      }
-    }
-
-    const quota = planSlug === "agency" ? 999 : planSlug === "pro" ? 100 : 3;
-    const finalPlan = existingProfile?.plan
-      ? planSlugFromLabel(String(existingProfile.plan))
-      : planSlug;
-
-    return NextResponse.json({
-      ok: true,
-      provider: supabase ? "supabase-auth-postgres" : "local-fallback",
-      user: {
-        id: String(existingProfile?.id || authUserId || "usr-member"),
-        name: String(existingProfile?.full_name || name),
-        email,
-        plan: finalPlan,
-        creditsUsed: Number(existingProfile?.audits_used_this_month ?? 0),
-        creditsLimit: Number(existingProfile?.monthly_audit_quota ?? quota),
-        joined: "Oct 2026",
-        emailVerified: existingProfile
-          ? existingProfile.email_verified !== false
-          : true,
-      },
-    });
+    return NextResponse.json(
+      { error: "Unsupported authentication action." },
+      { status: 400 }
+    );
   } catch (err: unknown) {
     const message =
       err instanceof Error ? err.message : "Authentication failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+// Keep unused reference guard clean
+void getBrowserSupabaseClient;

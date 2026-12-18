@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { PublicNavbar, PublicFooter, usePublicTheme } from "@/components/ui/PublicChrome";
 import { CrawledPageItem, SitemapCrawlResult } from "@/types/audit";
+import { fetchServerSessionUser } from "@/lib/storage/workspace-store";
 
 const PRESET_DOMAINS = [
   { domain: "seospace.pro", label: "Seospace AI" },
@@ -28,18 +29,36 @@ const PRESET_DOMAINS = [
   { domain: "linear.app", label: "Linear" },
 ];
 
+const INITIAL_PREVIEW_CRAWL: SitemapCrawlResult = {
+  domain: "seospace.pro",
+  sitemapUrl: "https://seospace.pro/sitemap.xml",
+  crawledAt: "2026-12-18T12:00:00Z",
+  totalUrls: 4,
+  healthScore: 96,
+  statusBreakdown: { ok200: 4, redirects3xx: 0, broken4xx: 0, serverErrors5xx: 0 },
+  metrics: { missingTitles: 0, missingDescriptions: 0, missingH1: 0, slowPagesCount: 0, avgResponseTimeMs: 142 },
+  pages: [
+    { url: "https://seospace.pro/", path: "/", statusCode: 200, title: "Seospace AI — SEO, CRO & GEO Platform", titleLength: 39, hasMetaDescription: true, metaDescriptionLength: 148, hasH1: true, wordCount: 1120, responseTimeMs: 120, isIndexable: true, issues: [] },
+    { url: "https://seospace.pro/tools", path: "/tools", statusCode: 200, title: "Free SEO & GEO Growth Tools", titleLength: 27, hasMetaDescription: true, metaDescriptionLength: 138, hasH1: true, wordCount: 740, responseTimeMs: 135, isIndexable: true, issues: [] },
+    { url: "https://seospace.pro/compare", path: "/compare", statusCode: 200, title: "Domain Battlecard Comparison", titleLength: 28, hasMetaDescription: true, metaDescriptionLength: 142, hasH1: true, wordCount: 680, responseTimeMs: 158, isIndexable: true, issues: [] },
+    { url: "https://seospace.pro/docs", path: "/docs", statusCode: 200, title: "Seospace REST API Reference", titleLength: 27, hasMetaDescription: true, metaDescriptionLength: 136, hasH1: true, wordCount: 910, responseTimeMs: 155, isIndexable: true, issues: [] },
+  ],
+};
+
 export default function SitemapCrawlerPage() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const [domainInput, setDomainInput] = useState("seospace.pro");
   const [maxPages, setMaxPages] = useState<number>(25);
   const [loading, setLoading] = useState(false);
-  const [crawlResult, setCrawlResult] = useState<SitemapCrawlResult | null>(null);
+  const [crawlResult, setCrawlResult] = useState<SitemapCrawlResult | null>(INITIAL_PREVIEW_CRAWL);
+  const [gateNotice, setGateNotice] = useState<{ type: "auth" | "quota"; message: string } | null>(null);
   const [filterMode, setFilterMode] = useState<"all" | "broken" | "redirects" | "issues" | "slow">("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   const runCrawl = async (targetDomain?: string) => {
     const d = (targetDomain || domainInput || "seospace.pro").trim();
     setLoading(true);
+    setGateNotice(null);
 
     try {
       const res = await fetch("/api/crawler/sitemap", {
@@ -48,19 +67,38 @@ export default function SitemapCrawlerPage() {
         body: JSON.stringify({ domain: d, maxPages }),
       });
 
+      const data = await res.json();
+      if (res.status === 401) {
+        setGateNotice({
+          type: "auth",
+          message: data?.error || "Create a free account or sign in to crawl custom domains.",
+        });
+        return;
+      }
+      if (res.status === 403) {
+        setGateNotice({
+          type: "quota",
+          message: data?.error || "Monthly sitemap crawl limit reached. Upgrade to continue.",
+        });
+        return;
+      }
+
       if (res.ok) {
-        const data = await res.json();
         setCrawlResult(data);
       }
     } catch {
-      // Graceful fallback
+      // ignore
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    runCrawl("seospace.pro");
+    fetchServerSessionUser().then((u) => {
+      if (u?.primaryDomain) {
+        setDomainInput(u.primaryDomain);
+      }
+    });
   }, []);
 
   const handleExportCsv = () => {
@@ -132,6 +170,30 @@ export default function SitemapCrawlerPage() {
             Audit dozens of URLs in a single pass. Detect 404 broken links, 301 redirect chains, missing meta descriptions, and slow TTFB responses before Google de-indexes them.
           </p>
         </div>
+
+        {gateNotice && (
+          <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm font-semibold text-ink">
+              {gateNotice.message}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {gateNotice.type === "auth" ? (
+                <>
+                  <Link href="/signup?next=/sitemap-crawler" className="sp-btn sp-btn-accent text-xs !py-2 !px-4 font-bold">
+                    Create Free Account →
+                  </Link>
+                  <Link href="/login?next=/sitemap-crawler" className="sp-btn sp-btn-ghost text-xs !py-2 !px-3">
+                    Sign In
+                  </Link>
+                </>
+              ) : (
+                <Link href="/dashboard?tab=billing" className="sp-btn sp-btn-accent text-xs !py-2 !px-4 font-bold">
+                  Upgrade Plan →
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Input Bar */}
         <div className="bg-card rounded-3xl border border-line p-5 sm:p-7 sp-card-shadow space-y-5">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SerpKeywordItem } from "@/types/audit";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
 function cleanDomain(input: string): string {
   let d = (input || "").trim().toLowerCase();
@@ -10,6 +11,21 @@ function cleanDomain(input: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const quota = checkAndConsumeServerQuota(req, "serpChecks");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: quota.error,
+          code: quota.code,
+          authRequired: quota.code === "AUTH_REQUIRED",
+          quotaExceeded: quota.code === "QUOTA_EXCEEDED",
+          used: quota.used,
+          limit: quota.limit,
+        },
+        { status: quota.status }
+      );
+    }
+
     const body = await req.json();
     const domain = cleanDomain(body.domain || "seospace.pro");
     const rawKeywords: string[] = Array.isArray(body.keywords) && body.keywords.length > 0

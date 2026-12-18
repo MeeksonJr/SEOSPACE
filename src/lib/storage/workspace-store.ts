@@ -42,6 +42,21 @@ export interface WorkspaceUser {
   creditsLimit: number;
   joined: string;
   emailVerified?: boolean;
+  authenticated?: boolean;
+  onboardingComplete?: boolean;
+  heardFrom?: string;
+  primaryDomain?: string;
+  companyName?: string;
+  trialCode?: string | null;
+  trialSource?: string | null;
+  trialEndsAt?: string | null;
+  usage?: {
+    audits: number;
+    geoScans: number;
+    sitemapCrawls: number;
+    serpChecks: number;
+    aiArticles: number;
+  };
 }
 
 export interface ArticleCheckResult {
@@ -279,14 +294,16 @@ export function gradeArticleReal(
 }
 
 export const DEFAULT_DEMO_USER: WorkspaceUser = {
-  id: "usr-owner",
-  name: "Zaim Maulana",
-  email: "zaim@seospace.io",
-  plan: "agency",
-  creditsUsed: 4,
-  creditsLimit: 999,
-  joined: "Oct 2026",
-    emailVerified: true,
+  id: "guest",
+  name: "Guest Visitor",
+  email: "",
+  plan: "starter",
+  creditsUsed: 0,
+  creditsLimit: 1,
+  joined: "Dec 2026",
+  emailVerified: false,
+  authenticated: false,
+  onboardingComplete: false,
 };
 
 export { INITIAL_ARTICLES };
@@ -874,25 +891,36 @@ export function saveWorkspaceUser(user: Partial<WorkspaceUser>): WorkspaceUser {
   };
   if (typeof window !== "undefined") {
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
-    upsertAdminUser(updated);
-    fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "sync",
-        email: updated.email,
-        name: updated.name,
-        plan: updated.plan,
-      }),
-    }).catch(() => {});
   }
   return updated;
 }
 
-export function logoutWorkspaceUser(): void {
+export async function fetchServerSessionUser(): Promise<WorkspaceUser | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/auth?me=1", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.authenticated || !data?.user) {
+      localStorage.removeItem(USER_STORAGE_KEY);
+      return null;
+    }
+    const synced = saveWorkspaceUser({ ...data.user, authenticated: true });
+    return synced;
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutWorkspaceUser(): Promise<void> {
   if (typeof window === "undefined") return;
   localStorage.removeItem(USER_STORAGE_KEY);
   try {
+    await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    }).catch(() => {});
     const supabase = getBrowserSupabaseClient();
     if (supabase) {
       void supabase.auth.signOut();

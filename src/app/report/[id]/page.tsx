@@ -28,6 +28,7 @@ import { usePublicTheme, ThemeToggleButton } from "@/components/ui/PublicChrome"
 import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
 import {
   checkAuditQuota,
+  fetchServerSessionUser,
   getAuditById,
   getSavedArticles,
   getWhiteLabelConfig,
@@ -79,10 +80,21 @@ function ReportContent() {
   const [freshlyFetched, setFreshlyFetched] = useState(false);
   const [activePatchTab, setActivePatchTab] = useState<"schema" | "llms" | "robots" | "nextjs">("schema");
   const [copiedPatch, setCopiedPatch] = useState<string | null>(null);
+  const [previewLocked, setPreviewLocked] = useState(false);
 
   useEffect(() => {
     const curUser = getWorkspaceUser();
     setUser(curUser);
+    fetchServerSessionUser().then((srvUser) => {
+      if (srvUser) {
+        setUser(srvUser);
+        if (srvUser.plan === "agency") {
+          setWhiteLabelPreview(true);
+        }
+      } else if (!SAMPLE_AUDITS[reportId]) {
+        setPreviewLocked(true);
+      }
+    });
     const baseWl = getWhiteLabelConfig();
     if (agencyQuery) baseWl.agencyName = agencyQuery;
     if (colorQuery) baseWl.primaryColor = colorQuery;
@@ -92,7 +104,7 @@ function ReportContent() {
 
     if (wlQuery === "1" || wlQuery === "true" || agencyQuery) {
       setWhiteLabelPreview(true);
-    } else if (curUser.plan === "agency") {
+    } else if (curUser.plan === "agency" && curUser.authenticated) {
       setWhiteLabelPreview(true);
     }
 
@@ -122,6 +134,10 @@ function ReportContent() {
   }, [reportId]);
 
   async function handleLiveRescan(targetUrl?: string, forceRefresh = true) {
+    if (forceRefresh && !user.authenticated) {
+      window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+      return;
+    }
     const quota = checkAuditQuota(user);
     if (!quota.allowed && forceRefresh) {
       setUpgradeReason("audit_limit");
@@ -139,6 +155,15 @@ function ReportContent() {
           forceRefresh,
         }),
       });
+      if (res.status === 401) {
+        window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+        return;
+      }
+      if (res.status === 403) {
+        setUpgradeReason("audit_limit");
+        setShowUpgradeModal(true);
+        return;
+      }
       const data = await res.json();
       if (data?.report) {
         const updatedReport: AuditReport = {
@@ -153,6 +178,35 @@ function ReportContent() {
       }
     } finally {
       setRescanning(false);
+    }
+  }
+
+  async function handleDownloadDocx() {
+    if (!user.authenticated) {
+      window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+      return;
+    }
+    try {
+      const res = await fetch(`/api/report/${encodeURIComponent(reportId)}/docx`);
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(`/report/${reportId}`)}`;
+        return;
+      }
+      if (res.status === 403) {
+        setUpgradeReason("feature_locked");
+        setShowUpgradeModal(true);
+        return;
+      }
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Seospace-Audit-${report.domain}.docx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore
     }
   }
 
@@ -349,15 +403,14 @@ function ReportContent() {
               <span>PDF</span>
             </button>
 
-            <a
-              href={`/api/report/${reportId}/docx`}
-              download
+            <button
+              onClick={handleDownloadDocx}
               title="Download editable Microsoft Word document (.docx)"
               className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
             >
               <Download className="w-3.5 h-3.5 text-brand" />
               <span>DOCX</span>
-            </a>
+            </button>
 
             <button
               onClick={handleExportCsv}
@@ -436,6 +489,32 @@ function ReportContent() {
 
       {/* Main Report Container */}
       <div className="w-full max-w-[1440px] mx-auto px-6 pt-8 space-y-8">
+        {previewLocked && (
+          <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs font-mono font-bold uppercase text-accent">
+                Free Preview Mode
+              </div>
+              <div className="text-sm font-bold text-ink font-display">
+                Create a free Seospace account to save audits, download DOCX reports &amp; unlock 1-click fixes.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                href={`/signup?next=${encodeURIComponent(`/report/${reportId}`)}`}
+                className="sp-btn sp-btn-accent text-xs font-bold !py-2 !px-4"
+              >
+                Create Free Account →
+              </Link>
+              <Link
+                href={`/login?next=${encodeURIComponent(`/report/${reportId}`)}`}
+                className="sp-btn sp-btn-ghost text-xs !py-2 !px-3"
+              >
+                Sign In
+              </Link>
+            </div>
+          </div>
+        )}
         {/* Executive Overview Card */}
         <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow text-ink">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateGeminiJson } from "@/lib/ai/gemini-client";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
 interface AiContentResult {
   optimizedTitle: string;
@@ -118,6 +119,21 @@ When visitors click a search result for ${kw} and immediately see a matching H1 
 
 export async function POST(req: NextRequest) {
   try {
+    const quota = checkAndConsumeServerQuota(req, "aiArticles");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: quota.error,
+          code: quota.code,
+          authRequired: quota.code === "AUTH_REQUIRED",
+          quotaExceeded: quota.code === "QUOTA_EXCEEDED",
+          used: quota.used,
+          limit: quota.limit,
+        },
+        { status: quota.status }
+      );
+    }
+
     const { title, content, focusKeyword, action, topicPrompt, linkedDomain } =
       await req.json();
 

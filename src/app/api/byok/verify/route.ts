@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
 export async function POST(req: NextRequest) {
   try {
+    const quota = checkAndConsumeServerQuota(req, "byok");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { ok: false, error: quota.error, code: quota.code },
+        { status: quota.status }
+      );
+    }
+
     const body = await req.json();
     const { provider, apiKey } = body || {};
 

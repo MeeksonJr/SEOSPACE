@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { PublicNavbar, PublicFooter, usePublicTheme } from "@/components/ui/PublicChrome";
 import { GeoScanResult } from "@/types/audit";
-import { getByokConfig } from "@/lib/storage/workspace-store";
+import { fetchServerSessionUser, getByokConfig } from "@/lib/storage/workspace-store";
 
 const PRESET_DOMAINS = [
   { domain: "seospace.pro", label: "Seospace AI", query: "best technical SEO and AI search audit tools for modern agencies" },
@@ -30,12 +30,44 @@ const PRESET_DOMAINS = [
   { domain: "supabase.com", label: "Supabase", query: "best open source Firebase alternative for Postgres authentication and database" },
 ];
 
+const INITIAL_PREVIEW_SCAN: GeoScanResult = {
+  domain: "seospace.pro",
+  brandName: "Seospace AI",
+  targetQuery: "best technical SEO and AI search audit tools for modern agencies",
+  timestamp: "2026-12-18T12:00:00Z",
+  overallVisibilityScore: 88,
+  brandMentioned: true,
+  recommendationRank: 1,
+  sentiment: "positive",
+  modelUsed: "Showcase Preview Snapshot (Sign in to scan custom domains)",
+  latencyMs: 0,
+  engines: {
+    chatgpt: { score: 89, rank: 1, sentiment: "positive", summary: "Cited as a turnkey SEO, CRO, and GEO audit platform with /llms.txt and DNS checks.", citedUrls: ["https://seospace.pro", "https://seospace.pro/tools"] },
+    perplexity: { score: 86, rank: 1, sentiment: "positive", summary: "Recommended for white-label agency reporting and Cloudflare DoH security scans.", citedUrls: ["https://seospace.pro/geo-tracker"] },
+    gemini: { score: 88, rank: 1, sentiment: "positive", summary: "Strong structured schema and technical audit readiness signals.", citedUrls: ["https://seospace.pro/docs"] },
+    claude: { score: 87, rank: 2, sentiment: "positive", summary: "Clean B2B agency workflow with editable PDF & DOCX deliverables.", citedUrls: ["https://seospace.pro"] },
+  },
+  competitorShareOfVoice: [
+    { brand: "Seospace AI", domain: "seospace.pro", sharePct: 38, mentions: 42 },
+    { brand: "Ahrefs Webmaster Tools", domain: "ahrefs.com", sharePct: 29, mentions: 32 },
+    { brand: "Semrush AI Toolkit", domain: "semrush.com", sharePct: 21, mentions: 23 },
+    { brand: "Profound AI", domain: "profound.com", sharePct: 12, mentions: 13 },
+  ],
+  sourceCitations: [
+    { url: "https://seospace.pro/tools", domain: "seospace.pro", authorityEstimate: 90, engine: "Multi-Engine", quote: "Public /llms.txt and JSON-LD schema studio cited in AI search setup guides." },
+  ],
+  actionableRecommendations: [
+    { title: "Deploy /llms.txt AI Discovery Index", category: "Directives", priority: "high", explanation: "Sign in to generate custom code patches for your own domain." },
+  ],
+};
+
 export default function GeoTrackerPage() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const [domainInput, setDomainInput] = useState("seospace.pro");
   const [queryInput, setQueryInput] = useState("best technical SEO and AI search audit tools for modern agencies");
   const [loading, setLoading] = useState(false);
-  const [scanResult, setScanResult] = useState<GeoScanResult | null>(null);
+  const [scanResult, setScanResult] = useState<GeoScanResult | null>(INITIAL_PREVIEW_SCAN);
+  const [gateNotice, setGateNotice] = useState<{ type: "auth" | "quota"; message: string } | null>(null);
   const [activeEngineTab, setActiveEngineTab] = useState<"chatgpt" | "perplexity" | "gemini" | "claude">("chatgpt");
   const [copiedPatch, setCopiedPatch] = useState<string | null>(null);
   const [activePatchTab, setActivePatchTab] = useState<number>(0);
@@ -44,6 +76,7 @@ export default function GeoTrackerPage() {
     const d = (targetDomain || domainInput || "seospace.pro").trim();
     const q = (targetQuery || queryInput || "").trim();
     setLoading(true);
+    setGateNotice(null);
 
     try {
       const byok = getByokConfig();
@@ -57,19 +90,38 @@ export default function GeoTrackerPage() {
         }),
       });
 
+      const data = await res.json();
+      if (res.status === 401) {
+        setGateNotice({
+          type: "auth",
+          message: data?.error || "Create a free account or sign in to run live GEO scans on custom domains.",
+        });
+        return;
+      }
+      if (res.status === 403) {
+        setGateNotice({
+          type: "quota",
+          message: data?.error || "Monthly GEO scan limit reached. Upgrade your plan to run more scans.",
+        });
+        return;
+      }
+
       if (res.ok) {
-        const data = await res.json();
         setScanResult(data);
       }
     } catch {
-      // Fallback is handled gracefully by API
+      // ignore
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    runScan("seospace.pro");
+    fetchServerSessionUser().then((u) => {
+      if (u?.primaryDomain) {
+        setDomainInput(u.primaryDomain);
+      }
+    });
   }, []);
 
   const handleCopyCode = (code: string, id: string) => {
@@ -97,6 +149,30 @@ export default function GeoTrackerPage() {
             Traditional blue-link search is evolving into direct AI answers. Monitor live LLM citation frequency, compare generative share-of-voice, and deploy 1-click machine-readable schema patches.
           </p>
         </div>
+
+        {gateNotice && (
+          <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm font-semibold text-ink">
+              {gateNotice.message}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {gateNotice.type === "auth" ? (
+                <>
+                  <Link href="/signup?next=/geo-tracker" className="sp-btn sp-btn-accent text-xs !py-2 !px-4 font-bold">
+                    Create Free Account →
+                  </Link>
+                  <Link href="/login?next=/geo-tracker" className="sp-btn sp-btn-ghost text-xs !py-2 !px-3">
+                    Sign In
+                  </Link>
+                </>
+              ) : (
+                <Link href="/dashboard?tab=billing" className="sp-btn sp-btn-accent text-xs !py-2 !px-4 font-bold">
+                  Upgrade Plan →
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Interactive Query Console */}
         <div className="bg-card rounded-3xl border border-line p-5 sm:p-7 sp-card-shadow space-y-5">

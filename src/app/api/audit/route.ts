@@ -6,15 +6,24 @@ import {
   saveAuditToServerDb,
   upsertAuditToSupabase,
 } from "@/lib/db/server-db";
+import {
+  ANON_COOKIE_NAME,
+  checkAndConsumeServerQuota,
+  getSessionFromRequest,
+} from "@/lib/auth/session";
+import { SAMPLE_AUDITS } from "@/lib/sample-audits";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const query = searchParams.get("id") || searchParams.get("url") || "";
   const found = await findAuditInServerDbAsync(query);
   if (found) {
+    const session = getSessionFromRequest(req);
+    const isPublicSample = Boolean(SAMPLE_AUDITS[found.id]);
     return NextResponse.json({
       report: found,
       cached: true,
+      previewOnly: !session && !isPublicSample,
       mode: "supabase-saved-snapshot",
     });
   }
@@ -38,32 +47,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Quota Enforcement: Check user quota if plan is provided
-    const userPlan = body?.userPlan;
-    const userCreditsUsed = Number(body?.userCreditsUsed || 0);
-    if (userPlan === "starter" && userCreditsUsed >= 3 && forceRefresh) {
+    const existingSaved = await findAuditInServerDbAsync(rawUrl || existingId);
+    const isPublicSample = Boolean(existingSaved && SAMPLE_AUDITS[existingSaved.id]);
+
+    // If requesting an already-cached public sample without forceRefresh, serve freely as showcase
+    if (!forceRefresh && existingSaved && isPublicSample) {
+      return NextResponse.json({
+        report: existingSaved,
+        cached: true,
+        previewOnly: false,
+        mode: "public-showcase-snapshot",
+      });
+    }
+
+    // Server-enforced quota gate (1 free preview audit for anonymous homepage visitors; metered for signed-in users)
+    const shouldConsume = forceRefresh || !existingSaved;
+    const quota = checkAndConsumeServerQuota(req, "audits", {
+      allowAnonymousPreview: true,
+      consume: shouldConsume,
+    });
+
+    if (!quota.allowed) {
       return NextResponse.json(
         {
-          error: "Monthly audit quota reached (3/3). Please upgrade to Pro or Agency to continue scanning.",
-          quotaExceeded: true,
-          plan: "starter",
-          limit: 3,
+          error: quota.error,
+          code: quota.code,
+          quotaExceeded: quota.code === "QUOTA_EXCEEDED",
+          authRequired: quota.code === "AUTH_REQUIRED",
+          limit: quota.limit,
+          used: quota.used,
         },
-        { status: 403 }
+        { status: quota.status }
       );
     }
 
-    // 2. Unless explicitly asked to Fetch Latest (forceRefresh: true), return saved audit from Supabase / Server DB!
-    const existingSaved = await findAuditInServerDbAsync(rawUrl || existingId);
     if (!forceRefresh && existingSaved) {
       return NextResponse.json({
         report: existingSaved,
         cached: true,
+        previewOnly: !quota.session,
+        used: quota.used,
+        limit: quota.limit,
         mode: "supabase-saved-snapshot",
       });
     }
 
-    // 2. Otherwise execute a fresh live scan (Edge Crawler metadata + Cloudflare DoH DNS + DOM + Seospace Neural Engine v4.2)
     const targetUrl = rawUrl || existingSaved?.url || "https://stripe.com";
     const { report: baseReport, bodyExcerpt } = await scanLiveUrl(targetUrl);
     const enrichedReport = await enrichReportWithGemini(
@@ -80,11 +108,25 @@ export async function POST(req: NextRequest) {
     const savedReport = saveAuditToServerDb(reportToSave);
     await upsertAuditToSupabase(savedReport);
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       report: savedReport,
       cached: false,
+      previewOnly: !quota.session,
+      used: quota.used,
+      limit: quota.limit,
       mode: "seospace-neural-live-scan",
     });
+
+    if (quota.anonCookieToSet) {
+      res.cookies.set(ANON_COOKIE_NAME, quota.anonCookieToSet, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      });
+    }
+
+    return res;
   } catch (err: unknown) {
     const message =
       err instanceof Error ? err.message : "Failed to complete URL scan.";

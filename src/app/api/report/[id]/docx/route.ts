@@ -12,6 +12,8 @@ import {
   AlignmentType,
 } from "docx";
 import { SAMPLE_AUDITS } from "@/lib/sample-audits";
+import { findAuditInServerDbAsync } from "@/lib/db/server-db";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 import { AuditReport } from "@/types/audit";
 
 export async function GET(
@@ -19,8 +21,18 @@ export async function GET(
   props: { params: Promise<{ id: string }> }
 ) {
   try {
+    const gate = checkAndConsumeServerQuota(req, "docxExport", { consume: false });
+    if (!gate.allowed) {
+      return NextResponse.json(
+        { error: gate.error, code: gate.code },
+        { status: gate.status }
+      );
+    }
+
     const { id } = await props.params;
+    const foundInDb = await findAuditInServerDbAsync(id);
     const report: AuditReport =
+      foundInDb ||
       SAMPLE_AUDITS[id] ||
       SAMPLE_AUDITS["voice-one-com"] ||
       SAMPLE_AUDITS["stripe-com"];

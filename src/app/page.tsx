@@ -105,9 +105,15 @@ export default function LandingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: targetUrl, forceRefresh: false }),
       });
-      const data = await res.json();
       clearTimeout(t1);
       clearTimeout(t2);
+
+      if (res.status === 401) {
+        router.push(`/signup?next=${encodeURIComponent("/dashboard")}`);
+        return;
+      }
+
+      const data = await res.json();
 
       if (data?.report) {
         saveAuditReport(data.report, !data.cached);

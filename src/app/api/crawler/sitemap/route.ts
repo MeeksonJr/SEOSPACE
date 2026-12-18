@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CrawledPageItem, SitemapCrawlResult } from "@/types/audit";
+import { checkAndConsumeServerQuota } from "@/lib/auth/session";
 
 function cleanDomain(input: string): string {
   let d = (input || "").trim().toLowerCase();
@@ -225,10 +226,26 @@ function generateDeterministicCrawl(domain: string): SitemapCrawlResult {
 
 export async function POST(req: NextRequest) {
   try {
+    const quota = checkAndConsumeServerQuota(req, "sitemapCrawls");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: quota.error,
+          code: quota.code,
+          authRequired: quota.code === "AUTH_REQUIRED",
+          quotaExceeded: quota.code === "QUOTA_EXCEEDED",
+          used: quota.used,
+          limit: quota.limit,
+        },
+        { status: quota.status }
+      );
+    }
+
     const body = await req.json();
     const rawInput = body.url || body.domain || "seospace.pro";
     const domain = cleanDomain(rawInput);
-    const maxPages = Math.min(50, Math.max(5, body.maxPages || 25));
+    const planMaxUrls = quota.capabilities.sitemapMaxUrls || 10;
+    const maxPages = Math.min(planMaxUrls, Math.max(5, body.maxPages || planMaxUrls));
 
     // Attempt live fetch of sitemap.xml
     try {
