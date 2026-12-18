@@ -366,7 +366,16 @@ export default function BuyerDiligencePage() {
                 Flippa Buyer Evaluation Access (Hardened Auth)
               </div>
               <div className="text-xs sm:text-sm font-semibold text-ink">
-                Anonymous visitors cannot bypass sign-up or quotas. Create an account at <code className="font-mono text-brand">/signup</code> and enter evaluation code <code className="px-2 py-0.5 rounded bg-stage border border-line font-mono font-bold text-ink">FLIPPA-EVAL-2026</code> during onboarding to unlock a 7-day metered Agency trial (15 audits, 10 GEO scans, Sitemap Crawls &amp; DOCX exports).
+                Anonymous visitors cannot bypass sign-up or quotas. Create an account at <code className="font-mono text-brand">/signup</code> and enter the buyer evaluation code shown in our{" "}
+                <a
+                  href="https://flippa.com/14574008"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand underline underline-offset-2 hover:opacity-80"
+                >
+                  Flippa Listing #14574008 ↗
+                </a>{" "}
+                (or Deal Room) during onboarding to unlock a 7-day metered Agency trial (15 audits, 10 GEO scans, Sitemap Crawls &amp; DOCX exports).
               </div>
             </div>
           </div>

@@ -383,15 +383,28 @@ export default function OnboardingPage() {
                     type="text"
                     value={evalCode}
                     onChange={(e) => setEvalCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. FLIPPA-EVAL-2026 (leave blank for Starter Free)"
+                    placeholder="Enter evaluation code (leave blank for Starter Free)"
                     className="w-full px-4 py-3 rounded-xl border border-line bg-card text-ink font-mono text-sm uppercase tracking-wider focus:outline-none focus:border-accent"
                   />
                   <div className="flex items-start gap-2 text-[11px] text-mute">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     <span>
-                      {heardFrom === "Flippa Marketplace"
-                        ? "Evaluating on Flippa? Paste the buyer code shown in Listing #14574008 or our Deal Room to unlock 15 audits, 10 GEO scans, Sitemap Crawls & DOCX exports for 7 days."
-                        : "Codes are validated server-side and tied to your signed session. Without a code, your account starts on the free Starter plan."}
+                      {heardFrom === "Flippa Marketplace" ? (
+                        <>
+                          Evaluating on Flippa? Retrieve the buyer code from our{" "}
+                          <a
+                            href="https://flippa.com/14574008"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-accent font-semibold underline underline-offset-2 hover:opacity-80"
+                          >
+                            Flippa Listing #14574008 ↗
+                          </a>{" "}
+                          (or Deal Room) to unlock a 7-day metered Agency evaluation trial.
+                        </>
+                      ) : (
+                        "Codes are validated server-side and tied to your signed session. Without a code, your account starts on the free Starter plan."
+                      )}
                     </span>
                   </div>
                 </div>
