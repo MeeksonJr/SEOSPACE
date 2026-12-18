@@ -171,6 +171,102 @@ export async function POST(req: NextRequest) {
     }
 
     // --------------------------------------------------------
+    // OAUTH SESSION EXCHANGE (Verifies real Supabase JWT server-side)
+    // --------------------------------------------------------
+    if (action === "oauth_session") {
+      const accessToken = String(body?.accessToken || "").trim();
+      const supabaseUrl =
+        process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const anonKey =
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_ANON_KEY;
+
+      if (!accessToken || !supabaseUrl || !anonKey) {
+        return NextResponse.json(
+          { error: "Missing OAuth access token or Supabase config." },
+          { status: 400 }
+        );
+      }
+
+      const verifyRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          apikey: anonKey,
+        },
+      }).catch(() => null);
+
+      if (!verifyRes?.ok) {
+        return NextResponse.json(
+          { error: "Invalid or expired OAuth session token." },
+          { status: 401 }
+        );
+      }
+
+      const sbUser = (await verifyRes.json()) as {
+        id?: string;
+        email?: string;
+        created_at?: string;
+        user_metadata?: Record<string, unknown>;
+        app_metadata?: Record<string, unknown>;
+      };
+
+      const rawEmail = sbUser?.email;
+      if (!rawEmail || !sbUser?.id) {
+        return NextResponse.json(
+          { error: "Google account did not return an email address." },
+          { status: 400 }
+        );
+      }
+
+      const cleanEmail = rawEmail.trim().toLowerCase();
+      const fullName = String(
+        sbUser.user_metadata?.full_name ||
+          sbUser.user_metadata?.name ||
+          cleanEmail.split("@")[0]
+      );
+      const existing = getUserByEmail(cleanEmail);
+      const appMeta = sbUser.app_metadata || {};
+      const rawPlan = String(appMeta.plan || existing?.plan || "starter").toLowerCase();
+      const plan: PlanTier = rawPlan.includes("agency")
+        ? "agency"
+        : rawPlan.includes("pro")
+        ? "pro"
+        : "starter";
+
+      const onboardingComplete =
+        typeof appMeta.onboardingComplete === "boolean"
+          ? appMeta.onboardingComplete
+          : Boolean(existing?.onboardingComplete);
+
+      const record = upsertUserRecord({
+        id: sbUser.id,
+        email: cleanEmail,
+        name: fullName,
+        passwordHash: existing?.passwordHash || "",
+        role: existing?.role || "user",
+        plan,
+        emailVerified: true,
+        onboardingComplete,
+        heardFrom: (appMeta.heardFrom as string) || existing?.heardFrom,
+        trialCode: (appMeta.trialCode as string) || existing?.trialCode,
+        trialSource: (appMeta.trialSource as string) || existing?.trialSource,
+        trialEndsAt: (appMeta.trialEndsAt as string) || existing?.trialEndsAt,
+        usage: existing?.usage || emptyMonthlyUsage(),
+        createdAt: existing?.createdAt || sbUser.created_at || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      await syncUserMetadataToSupabase(record);
+
+      const res = NextResponse.json({
+        ok: true,
+        redirectTo: record.onboardingComplete ? "/dashboard" : "/onboarding",
+        user: toPublicUserDto(record),
+      });
+      return attachSessionCookie(res, record);
+    }
+
+    // --------------------------------------------------------
     // ADMIN PLAN OVERRIDE (Admin cookie required)
     // --------------------------------------------------------
     if (action === "admin_update_plan") {

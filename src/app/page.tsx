@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { PublicNavbar, PublicFooter, usePublicTheme } from "@/components/ui/PublicChrome";
 import { CountUp } from "@/components/ui/Motion";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
-import { findSavedAuditByUrl, saveAuditReport } from "@/lib/storage/workspace-store";
+import { findSavedAuditByUrl, saveAuditReport, saveWorkspaceUser } from "@/lib/storage/workspace-store";
+import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 import { PILLAR_ARCHITECTURES, FAQ_ITEMS } from "@/lib/landing-data";
 import { LiveKeywordResult } from "@/app/api/keywords/route";
 
@@ -77,6 +78,47 @@ export default function LandingPage() {
 
   // FAQ Accordion State
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  // Handle Google OAuth / PKCE callback landing on "/" (?code=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const hasHashToken = window.location.hash.includes("access_token=");
+    if (!code && !hasHashToken) return;
+
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) return;
+
+    (async () => {
+      try {
+        let accessToken: string | undefined;
+        if (code) {
+          const { data } = await supabase.auth.exchangeCodeForSession(code);
+          accessToken = data?.session?.access_token;
+        }
+        if (!accessToken) {
+          const { data } = await supabase.auth.getSession();
+          accessToken = data?.session?.access_token;
+        }
+        if (!accessToken) return;
+
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "oauth_session", accessToken }),
+        });
+        const payload = await res.json();
+        if (res.ok && payload?.user) {
+          saveWorkspaceUser({ ...payload.user, authenticated: true });
+          window.history.replaceState({}, "", "/");
+          router.replace(payload.redirectTo || "/onboarding");
+        }
+      } catch {
+        // leave on landing page if code expired
+      }
+    })();
+  }, [router]);
 
   async function handleRunAudit(e?: React.FormEvent, presetUrl?: string) {
     if (e) e.preventDefault();
