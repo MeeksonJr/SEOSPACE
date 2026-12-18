@@ -433,6 +433,53 @@ export default function AdminPortalPage() {
           </div>
         </div>
 
+        {/* Acquisition Attribution & Active Trials */}
+        <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+            <div>
+              <h2 className="text-lg font-bold font-display text-ink">
+                Onboarding Attribution &amp; Evaluation Codes
+              </h2>
+              <p className="text-xs text-mute mt-0.5">
+                Live breakdown from post-signup onboarding (&ldquo;Where did you hear about Seospace?&rdquo;) and redeemed Flippa evaluation trials.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-stage border border-line text-[11px] font-mono text-ink">
+              Active Trials:{" "}
+              <strong>
+                {users.filter((u) => Boolean(u.trialCode)).length}
+              </strong>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            {[
+              "Flippa Marketplace",
+              "Google Search",
+              "Product Hunt",
+              "YouTube / Video",
+              "X / Twitter",
+              "Agency Referral",
+              "Other",
+            ].map((source) => {
+              const count = users.filter((u) => u.heardFrom === source).length;
+              return (
+                <div
+                  key={source}
+                  className="p-3.5 rounded-2xl bg-stage border border-line"
+                >
+                  <div className="text-xl font-extrabold font-mono text-ink">
+                    {count}
+                  </div>
+                  <div className="text-[11px] text-mute mt-0.5 leading-tight">
+                    {source}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* User Management Table */}
         <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
@@ -441,7 +488,7 @@ export default function AdminPortalPage() {
                 User &amp; Subscription Management ({users.length})
               </h2>
               <p className="text-xs text-mute mt-0.5">
-                Anyone who signs up on /signup appears here. Click any user&apos;s plan badge to cycle their subscription tier.
+                Registered accounts, acquisition sources, and active plans. Click any user&apos;s plan badge to cycle their subscription tier.
               </p>
             </div>
           </div>
@@ -452,6 +499,7 @@ export default function AdminPortalPage() {
                 <tr className="border-b border-line text-[11px] uppercase tracking-wider text-mute font-mono bg-card/60">
                   <th className="py-3 px-4">User</th>
                   <th className="py-3 px-4">Email</th>
+                  <th className="py-3 px-4">Attribution / Trial</th>
                   <th className="py-3 px-4">Plan Tier (Click to Toggle)</th>
                   <th className="py-3 px-4">Credits Used</th>
                   <th className="py-3 px-4">Monthly Revenue</th>
@@ -468,6 +516,14 @@ export default function AdminPortalPage() {
                         {u.name}
                       </td>
                       <td className="py-3.5 px-4 text-mute font-mono">{u.email}</td>
+                      <td className="py-3.5 px-4 text-xs">
+                        <div className="text-ink font-medium">{u.heardFrom || "Direct"}</div>
+                        {u.trialCode && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-accent/15 text-accent font-mono text-[10px] font-bold">
+                            {u.trialCode}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4">
                         <button
                           onClick={() => cycleUserPlan(u)}

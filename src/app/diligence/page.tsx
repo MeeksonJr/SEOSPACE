@@ -358,36 +358,49 @@ export default function BuyerDiligencePage() {
           </div>
         </div>
 
-        {/* Acquisition CTA Strip */}
-        <div className="bg-gradient-to-br from-card to-stage rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-brand/10 text-brand border border-brand/25">
-              ACTIVE FLIPPA AUCTION (#14574008)
-            </span>
-            <h4 className="text-xl sm:text-2xl font-bold font-display text-ink">
-              Acquire Seospace AI Today for USD $495 (BIN)
-            </h4>
-            <p className="text-xs sm:text-sm text-mute leading-relaxed">
-              Reserve price is set at $350 (equal to starting bid). The first bid wins the reserve. Or secure immediate 100% asset transfer right now for $495 Buy It Now.
-            </p>
+        {/* Acquisition CTA & Buyer Evaluation Access */}
+        <div className="bg-gradient-to-br from-card to-stage rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow space-y-6">
+          <div className="p-4 rounded-2xl bg-card border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                Flippa Buyer Evaluation Access (Hardened Auth)
+              </div>
+              <div className="text-xs sm:text-sm font-semibold text-ink">
+                Anonymous visitors cannot bypass sign-up or quotas. Create an account at <code className="font-mono text-brand">/signup</code> and enter evaluation code <code className="px-2 py-0.5 rounded bg-stage border border-line font-mono font-bold text-ink">FLIPPA-EVAL-2026</code> during onboarding to unlock a 7-day metered Agency trial (15 audits, 10 GEO scans, Sitemap Crawls &amp; DOCX exports).
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-            <a
-              href="https://flippa.com/14574008"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sp-btn sp-btn-primary !py-2.5 !px-6 text-sm font-bold flex items-center gap-2"
-            >
-              <span>View Flippa Listing ↗</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-            <Link
-              href="/dashboard"
-              className="sp-btn sp-btn-ghost !py-2.5 !px-4 text-xs font-medium"
-            >
-              Test Live Workspace
-            </Link>
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-brand/10 text-brand border border-brand/25">
+                ACTIVE FLIPPA AUCTION (#14574008)
+              </span>
+              <h4 className="text-xl sm:text-2xl font-bold font-display text-ink">
+                Acquire Seospace AI Today for USD $495 (BIN)
+              </h4>
+              <p className="text-xs sm:text-sm text-mute leading-relaxed">
+                Reserve price is set at $350 (equal to starting bid). The first bid wins the reserve. Or secure immediate 100% asset transfer right now for $495 Buy It Now.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+              <a
+                href="https://flippa.com/14574008"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sp-btn sp-btn-primary !py-2.5 !px-6 text-sm font-bold flex items-center gap-2"
+              >
+                <span>View Flippa Listing ↗</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+              <Link
+                href="/signup"
+                className="sp-btn sp-btn-ghost !py-2.5 !px-4 text-xs font-medium"
+              >
+                Create Evaluator Account
+              </Link>
+            </div>
           </div>
         </div>
       </main>
