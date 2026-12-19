@@ -18,13 +18,36 @@ import {
 } from "@/lib/sample-audits";
 import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
-const AUDITS_STORAGE_KEY = "seospace_saved_audits_v3";
-const WHITELABEL_STORAGE_KEY = "seospace_whitelabel_v3";
-const LEADS_STORAGE_KEY = "seospace_captured_leads_v3";
+const AUDITS_STORAGE_KEY = "seospace_saved_audits_v4";
+const WHITELABEL_STORAGE_KEY = "seospace_whitelabel_v4";
+const LEADS_STORAGE_KEY = "seospace_captured_leads_v4";
 const USER_STORAGE_KEY = "seospace_auth_user_v3";
-const ARTICLES_STORAGE_KEY = "seospace_saved_articles_v3";
+const ARTICLES_STORAGE_KEY = "seospace_saved_articles_v4";
 const ADMIN_USERS_STORAGE_KEY = "seospace_admin_users_v4";
-const BYOK_STORAGE_KEY = "seospace_byok_config_v1";
+const BYOK_STORAGE_KEY = "seospace_byok_config_v2";
+
+function getActiveStorageNamespace(): string {
+  if (typeof window === "undefined") return "guest";
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) return "guest";
+    const parsed = JSON.parse(raw) as Partial<WorkspaceUser>;
+    if (parsed?.authenticated && parsed?.id && parsed.id !== "guest") {
+      return `u_${String(parsed.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    }
+  } catch {
+    // ignore
+  }
+  return "guest";
+}
+
+function scopedKey(base: string): string {
+  return `${getActiveStorageNamespace()}::${base}`;
+}
+
+export function isAuthenticatedWorkspace(): boolean {
+  return getActiveStorageNamespace() !== "guest";
+}
 
 export const DEFAULT_BYOK_CONFIG: ByokConfig = {
   provider: "gemini",
@@ -319,14 +342,12 @@ export function normalizeClientUrl(input: string): string {
 
 export function getSavedAudits(): AuditReport[] {
   if (typeof window === "undefined") {
-    return Object.values(SAMPLE_AUDITS);
+    return [];
   }
   try {
-    const raw = localStorage.getItem(AUDITS_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(AUDITS_STORAGE_KEY));
     if (!raw) {
-      const initial = Object.values(SAMPLE_AUDITS);
-      localStorage.setItem(AUDITS_STORAGE_KEY, JSON.stringify(initial));
-      return initial;
+      return [];
     }
     const parsed: AuditReport[] = JSON.parse(raw);
     const seen = new Set<string>();
@@ -341,7 +362,7 @@ export function getSavedAudits(): AuditReport[] {
     }
     return deduped;
   } catch {
-    return Object.values(SAMPLE_AUDITS);
+    return [];
   }
 }
 
@@ -384,7 +405,7 @@ export function saveAuditReport(
       (a) => a.id !== report.id && normalizeClientUrl(a.url) !== normUrl
     );
     localStorage.setItem(
-      AUDITS_STORAGE_KEY,
+      scopedKey(AUDITS_STORAGE_KEY),
       JSON.stringify([report, ...filtered].slice(0, 50))
     );
     if (incrementCredits) {
@@ -406,7 +427,7 @@ export function saveAuditReport(
 export function deleteAuditById(id: string): AuditReport[] {
   if (typeof window === "undefined") return [];
   const updated = getSavedAudits().filter((a) => a.id !== id);
-  localStorage.setItem(AUDITS_STORAGE_KEY, JSON.stringify(updated));
+  localStorage.setItem(scopedKey(AUDITS_STORAGE_KEY), JSON.stringify(updated));
   fetch("/api/db", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -416,19 +437,15 @@ export function deleteAuditById(id: string): AuditReport[] {
 }
 
 export function getSavedArticles(): SavedArticle[] {
-  if (typeof window === "undefined") return INITIAL_ARTICLES;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(ARTICLES_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(ARTICLES_STORAGE_KEY));
     if (!raw) {
-      localStorage.setItem(
-        ARTICLES_STORAGE_KEY,
-        JSON.stringify(INITIAL_ARTICLES)
-      );
-      return INITIAL_ARTICLES;
+      return [];
     }
     return JSON.parse(raw);
   } catch {
-    return INITIAL_ARTICLES;
+    return [];
   }
 }
 
@@ -438,13 +455,13 @@ export function getArticleById(id: string): SavedArticle | null {
 }
 
 export function saveArticle(article: SavedArticle): SavedArticle[] {
-  if (typeof window === "undefined") return INITIAL_ARTICLES;
+  if (typeof window === "undefined") return [];
   const current = getSavedArticles();
   const exists = current.some((a) => a.id === article.id);
   const updated = exists
     ? current.map((a) => (a.id === article.id ? article : a))
     : [article, ...current];
-  localStorage.setItem(ARTICLES_STORAGE_KEY, JSON.stringify(updated));
+  localStorage.setItem(scopedKey(ARTICLES_STORAGE_KEY), JSON.stringify(updated));
 
   // Sync to server DB
   fetch("/api/db", {
@@ -457,10 +474,10 @@ export function saveArticle(article: SavedArticle): SavedArticle[] {
 }
 
 export function deleteArticle(id: string): SavedArticle[] {
-  if (typeof window === "undefined") return INITIAL_ARTICLES;
+  if (typeof window === "undefined") return [];
   const current = getSavedArticles().filter((a) => a.id !== id);
   const finalArticles = current;
-  localStorage.setItem(ARTICLES_STORAGE_KEY, JSON.stringify(finalArticles));
+  localStorage.setItem(scopedKey(ARTICLES_STORAGE_KEY), JSON.stringify(finalArticles));
   fetch("/api/db", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -472,8 +489,19 @@ export function deleteArticle(id: string): SavedArticle[] {
 export function getWhiteLabelConfig(): WhiteLabelConfig {
   if (typeof window === "undefined") return DEFAULT_WHITELABEL_CONFIG;
   try {
-    const raw = localStorage.getItem(WHITELABEL_STORAGE_KEY);
-    if (!raw) return DEFAULT_WHITELABEL_CONFIG;
+    const raw = localStorage.getItem(scopedKey(WHITELABEL_STORAGE_KEY));
+    if (!raw) {
+      return {
+        ...DEFAULT_WHITELABEL_CONFIG,
+        agencyName: "",
+        logoText: "",
+        ctaText: "",
+        ctaUrl: "",
+        contactEmail: "",
+        footerNote: "",
+        webhookUrl: undefined,
+      };
+    }
     return { ...DEFAULT_WHITELABEL_CONFIG, ...JSON.parse(raw) };
   } catch {
     return DEFAULT_WHITELABEL_CONFIG;
@@ -482,7 +510,7 @@ export function getWhiteLabelConfig(): WhiteLabelConfig {
 
 export function saveWhiteLabelConfig(config: WhiteLabelConfig): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(WHITELABEL_STORAGE_KEY, JSON.stringify(config));
+  localStorage.setItem(scopedKey(WHITELABEL_STORAGE_KEY), JSON.stringify(config));
   fetch("/api/db", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -493,7 +521,7 @@ export function saveWhiteLabelConfig(config: WhiteLabelConfig): void {
 export function getByokConfig(): ByokConfig {
   if (typeof window === "undefined") return DEFAULT_BYOK_CONFIG;
   try {
-    const raw = localStorage.getItem(BYOK_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(BYOK_STORAGE_KEY));
     if (!raw) return DEFAULT_BYOK_CONFIG;
     return { ...DEFAULT_BYOK_CONFIG, ...JSON.parse(raw) };
   } catch {
@@ -503,7 +531,7 @@ export function getByokConfig(): ByokConfig {
 
 export function saveByokConfig(config: ByokConfig): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(config));
+  localStorage.setItem(scopedKey(BYOK_STORAGE_KEY), JSON.stringify(config));
 }
 
 const MONITORED_DOMAINS_STORAGE_KEY = "seospace_monitored_domains_v1";
@@ -608,22 +636,21 @@ export const DEFAULT_MONITORED_DOMAINS: MonitoredDomainRecord[] = [
 ];
 
 export function getMonitoredDomains(): MonitoredDomainRecord[] {
-  if (typeof window === "undefined") return DEFAULT_MONITORED_DOMAINS;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(MONITORED_DOMAINS_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(MONITORED_DOMAINS_STORAGE_KEY));
     if (!raw) {
-      localStorage.setItem(MONITORED_DOMAINS_STORAGE_KEY, JSON.stringify(DEFAULT_MONITORED_DOMAINS));
-      return DEFAULT_MONITORED_DOMAINS;
+      return [];
     }
     return JSON.parse(raw);
   } catch {
-    return DEFAULT_MONITORED_DOMAINS;
+    return [];
   }
 }
 
 export function saveMonitoredDomains(domains: MonitoredDomainRecord[]): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(MONITORED_DOMAINS_STORAGE_KEY, JSON.stringify(domains));
+  localStorage.setItem(scopedKey(MONITORED_DOMAINS_STORAGE_KEY), JSON.stringify(domains));
 }
 
 const AGENCY_CLIENTS_STORAGE_KEY = "seospace_agency_clients_v1";
@@ -676,29 +703,50 @@ export const DEFAULT_AGENCY_CLIENTS: AgencyClientProject[] = [
   },
 ];
 
+function getEmptyClientPortfolio(): AgencyClientProject[] {
+  const user = getWorkspaceUser();
+  return [
+    {
+      id: "all",
+      name: user.companyName
+        ? `${user.companyName} (All Projects)`
+        : "All Client Projects",
+      domain: "*",
+      clientEmail: user.email || "",
+      monthlyRetainerUsd: 0,
+      auditCount: 0,
+      primaryPillarScore: 0,
+      status: "Active",
+      createdAt: new Date().toISOString(),
+    },
+  ];
+}
+
 export function getAgencyClients(): AgencyClientProject[] {
-  if (typeof window === "undefined") return DEFAULT_AGENCY_CLIENTS;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(AGENCY_CLIENTS_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(AGENCY_CLIENTS_STORAGE_KEY));
     if (!raw) {
-      localStorage.setItem(AGENCY_CLIENTS_STORAGE_KEY, JSON.stringify(DEFAULT_AGENCY_CLIENTS));
-      return DEFAULT_AGENCY_CLIENTS;
+      return getEmptyClientPortfolio();
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed
+      : getEmptyClientPortfolio();
   } catch {
-    return DEFAULT_AGENCY_CLIENTS;
+    return getEmptyClientPortfolio();
   }
 }
 
 export function saveAgencyClients(clients: AgencyClientProject[]): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(AGENCY_CLIENTS_STORAGE_KEY, JSON.stringify(clients));
+  localStorage.setItem(scopedKey(AGENCY_CLIENTS_STORAGE_KEY), JSON.stringify(clients));
 }
 
 export function getActiveClientId(): string {
   if (typeof window === "undefined") return "all";
   try {
-    return localStorage.getItem(ACTIVE_CLIENT_ID_STORAGE_KEY) || "all";
+    return localStorage.getItem(scopedKey(ACTIVE_CLIENT_ID_STORAGE_KEY)) || "all";
   } catch {
     return "all";
   }
@@ -706,23 +754,19 @@ export function getActiveClientId(): string {
 
 export function setActiveClientId(id: string): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(ACTIVE_CLIENT_ID_STORAGE_KEY, id);
+  localStorage.setItem(scopedKey(ACTIVE_CLIENT_ID_STORAGE_KEY), id);
 }
 
 export function getCapturedLeads(): CapturedLead[] {
-  if (typeof window === "undefined") return SAMPLE_CAPTURED_LEADS;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(LEADS_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(LEADS_STORAGE_KEY));
     if (!raw) {
-      localStorage.setItem(
-        LEADS_STORAGE_KEY,
-        JSON.stringify(SAMPLE_CAPTURED_LEADS)
-      );
-      return SAMPLE_CAPTURED_LEADS;
+      return [];
     }
     return JSON.parse(raw);
   } catch {
-    return SAMPLE_CAPTURED_LEADS;
+    return [];
   }
 }
 
@@ -741,7 +785,7 @@ export function addCapturedLead(
   if (typeof window !== "undefined") {
     const current = getCapturedLeads();
     localStorage.setItem(
-      LEADS_STORAGE_KEY,
+      scopedKey(LEADS_STORAGE_KEY),
       JSON.stringify([newLead, ...current])
     );
     fetch("/api/db", {
@@ -757,11 +801,11 @@ export function updateLeadStatus(
   id: string,
   status: CapturedLead["status"]
 ): CapturedLead[] {
-  if (typeof window === "undefined") return SAMPLE_CAPTURED_LEADS;
+  if (typeof window === "undefined") return [];
   const updated = getCapturedLeads().map((l) =>
     l.id === id ? { ...l, status } : l
   );
-  localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
+  localStorage.setItem(scopedKey(LEADS_STORAGE_KEY), JSON.stringify(updated));
   const changed = updated.find((l) => l.id === id);
   if (changed) {
     fetch("/api/db", {
@@ -776,7 +820,7 @@ export function updateLeadStatus(
 export function deleteLeadById(id: string): CapturedLead[] {
   if (typeof window === "undefined") return [];
   const updated = getCapturedLeads().filter((l) => l.id !== id);
-  localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
+  localStorage.setItem(scopedKey(LEADS_STORAGE_KEY), JSON.stringify(updated));
   return updated;
 }
 
@@ -1062,39 +1106,35 @@ export async function syncFromServerDb(): Promise<{
     if (!res.ok) return { audits: localAudits, articles: localArticles };
     const data = await res.json();
 
-    let mergedAudits = localAudits;
-    if (Array.isArray(data?.audits) && data.audits.length > 0) {
-      const byUrlKey = new Map<string, AuditReport>();
-      for (const a of [...data.audits, ...localAudits]) {
-        if (!a || !a.url) continue;
-        const k = normalizeClientUrl(a.url);
-        if (!byUrlKey.has(k)) {
-          byUrlKey.set(k, a);
-        }
-      }
-      mergedAudits = Array.from(byUrlKey.values());
+    // Never sync public sample audits into an unauthenticated or freshly registered account
+    if (data?.unauthenticated) {
+      return { audits: [], articles: [] };
+    }
+
+    const serverAudits: AuditReport[] = Array.isArray(data?.audits)
+      ? data.audits
+      : [];
+    localStorage.setItem(
+      scopedKey(AUDITS_STORAGE_KEY),
+      JSON.stringify(serverAudits.slice(0, 50))
+    );
+
+    const serverArticles: SavedArticle[] = Array.isArray(data?.articles)
+      ? data.articles
+      : [];
+    localStorage.setItem(
+      scopedKey(ARTICLES_STORAGE_KEY),
+      JSON.stringify(serverArticles)
+    );
+
+    if (Array.isArray(data?.leads)) {
       localStorage.setItem(
-        AUDITS_STORAGE_KEY,
-        JSON.stringify(mergedAudits.slice(0, 50))
+        scopedKey(LEADS_STORAGE_KEY),
+        JSON.stringify(data.leads)
       );
     }
 
-    let mergedArticles = localArticles;
-    if (Array.isArray(data?.articles) && data.articles.length > 0) {
-      const byId = new Map<string, SavedArticle>();
-      for (const art of [...data.articles, ...localArticles]) {
-        if (art && art.id && !byId.has(art.id)) {
-          byId.set(art.id, art);
-        }
-      }
-      mergedArticles = Array.from(byId.values());
-      localStorage.setItem(
-        ARTICLES_STORAGE_KEY,
-        JSON.stringify(mergedArticles)
-      );
-    }
-
-    return { audits: mergedAudits, articles: mergedArticles };
+    return { audits: serverAudits, articles: serverArticles };
   } catch {
     return { audits: localAudits, articles: localArticles };
   }

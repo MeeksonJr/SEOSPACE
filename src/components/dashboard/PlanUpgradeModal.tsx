@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
-import { Lock, Sparkles, X, Check, ArrowRight, Zap, ShieldCheck } from "lucide-react";
+import React, { useState } from "react";
+import { Lock, Sparkles, X, Check, ArrowRight, Zap, ShieldCheck, Loader2 } from "lucide-react";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
+import { startStripeCheckout } from "@/lib/stripe/checkout-client";
 
 interface PlanUpgradeModalProps {
   isOpen: boolean;
@@ -25,12 +26,25 @@ export function PlanUpgradeModal({
   lockedFeatureName,
   targetPlan = "pro",
 }: PlanUpgradeModalProps) {
+  const [loadingPlan, setLoadingPlan] = useState<"pro" | "agency" | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const proPlan = PRICING_PLANS.find((p) => p.id === "pro") || PRICING_PLANS[1];
   const agencyPlan = PRICING_PLANS.find((p) => p.id === "agency") || PRICING_PLANS[2];
 
   const isQuotaReached = reason === "audit_limit";
+
+  const handleCheckout = async (planId: "pro" | "agency") => {
+    setCheckoutError(null);
+    setLoadingPlan(planId);
+    const result = await startStripeCheckout(planId, "monthly");
+    if (!result.ok) {
+      setCheckoutError(result.error || "Unable to start checkout.");
+      setLoadingPlan(null);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-night/80 backdrop-blur-md animate-in fade-in duration-200">
@@ -124,15 +138,21 @@ export function PlanUpgradeModal({
               </div>
             </div>
 
-            <a
-              href={proPlan.monthlyPaymentLink}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-cobalt hover:opacity-95 text-white font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
+            <button
+              type="button"
+              disabled={loadingPlan !== null}
+              onClick={() => handleCheckout("pro")}
+              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-cobalt hover:opacity-95 disabled:opacity-60 text-white font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
             >
-              <span>Upgrade to Pro (${proPlan.monthlyPrice}/mo)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
+              {loadingPlan === "pro" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <>
+                  <span>Upgrade to Pro (${proPlan.monthlyPrice}/mo)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
           </div>
 
           {/* Agency Plan Card */}
@@ -183,17 +203,29 @@ export function PlanUpgradeModal({
               </div>
             </div>
 
-            <a
-              href={agencyPlan.monthlyPaymentLink}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-accent hover:opacity-90 text-[#141413] font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
+            <button
+              type="button"
+              disabled={loadingPlan !== null}
+              onClick={() => handleCheckout("agency")}
+              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-accent hover:opacity-90 disabled:opacity-60 text-[#141413] font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
             >
-              <span>Unlock Agency (${agencyPlan.monthlyPrice}/mo)</span>
-              <Sparkles className="w-3.5 h-3.5" />
-            </a>
+              {loadingPlan === "agency" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <>
+                  <span>Unlock Agency (${agencyPlan.monthlyPrice}/mo)</span>
+                  <Sparkles className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
           </div>
         </div>
+
+        {checkoutError && (
+          <div className="mt-4 text-xs text-rose-600 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2 text-center">
+            {checkoutError}
+          </div>
+        )}
 
         {/* Modal Footer info */}
         <div className="mt-5 pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3 text-[11px] text-mute">

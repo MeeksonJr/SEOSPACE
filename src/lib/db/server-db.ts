@@ -10,9 +10,7 @@ import {
 } from "@/types/audit";
 import {
   DEFAULT_WHITELABEL_CONFIG,
-  INITIAL_ARTICLES,
   SAMPLE_AUDITS,
-  SAMPLE_CAPTURED_LEADS,
 } from "@/lib/sample-audits";
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
 
@@ -20,12 +18,18 @@ const LOCAL_DATA_DIR = path.join(process.cwd(), ".data");
 const LOCAL_DB_FILE = path.join(LOCAL_DATA_DIR, "seospace-db.json");
 const TMP_DB_FILE = path.join(os.tmpdir(), "seospace-db.json");
 
+export type OwnedAuditReport = AuditReport & { ownerId?: string };
+export type OwnedSavedArticle = SavedArticle & { ownerId?: string };
+export type OwnedCapturedLead = CapturedLead & { ownerId?: string };
+export type OwnedComparisonRecord = DomainComparisonRecord & { ownerId?: string };
+
 export interface ServerDatabaseSchema {
-  audits: AuditReport[];
-  articles: SavedArticle[];
-  leads: CapturedLead[];
-  comparisons: DomainComparisonRecord[];
+  audits: OwnedAuditReport[];
+  articles: OwnedSavedArticle[];
+  leads: OwnedCapturedLead[];
+  comparisons: OwnedComparisonRecord[];
   whiteLabel: WhiteLabelConfig;
+  whiteLabelsByOwner?: Record<string, WhiteLabelConfig>;
   updatedAt: string;
   storageEngine?: string;
 }
@@ -46,28 +50,49 @@ export function normalizeUrlKey(input: string): string {
 
 function getInitialDb(): ServerDatabaseSchema {
   return {
-    audits: Object.values(SAMPLE_AUDITS),
-    articles: INITIAL_ARTICLES,
-    leads: SAMPLE_CAPTURED_LEADS,
-    comparisons: [
-      {
-        id: "cmp-voiceone-vs-stripe",
-        primaryUrl: "https://voice-one.com/services/",
-        competitorUrl: "https://stripe.com",
-        primaryDomain: "voice-one.com",
-        competitorDomain: "stripe.com",
-        primaryScore: 74,
-        competitorScore: 92,
-        winnerDomain: "stripe.com",
-        scoreDelta: 18,
-        createdAt: "2026-10-21T17:30:00Z",
-      },
-    ],
+    audits: [],
+    articles: [],
+    leads: [],
+    comparisons: [],
     whiteLabel: DEFAULT_WHITELABEL_CONFIG,
+    whiteLabelsByOwner: {},
     updatedAt: new Date().toISOString(),
     storageEngine: process.env.NEXT_PUBLIC_SUPABASE_URL
       ? "Supabase PostgreSQL + Hybrid Cache"
       : "Hybrid Serverless Cache",
+  };
+}
+
+export function getUserScopedDb(
+  ownerId: string,
+  db: ServerDatabaseSchema
+): ServerDatabaseSchema {
+  const cleanOwner = (ownerId || "").trim();
+  if (!cleanOwner) {
+    return getInitialDb();
+  }
+  const ownerWhiteLabel =
+    db.whiteLabelsByOwner && db.whiteLabelsByOwner[cleanOwner]
+      ? db.whiteLabelsByOwner[cleanOwner]
+      : {
+          ...DEFAULT_WHITELABEL_CONFIG,
+          agencyName: "",
+          logoText: "",
+          ctaText: "",
+          ctaUrl: "",
+          contactEmail: "",
+          footerNote: "",
+          webhookUrl: undefined,
+        };
+
+  return {
+    audits: (db.audits || []).filter((a) => a.ownerId === cleanOwner),
+    articles: (db.articles || []).filter((a) => a.ownerId === cleanOwner),
+    leads: (db.leads || []).filter((l) => l.ownerId === cleanOwner),
+    comparisons: (db.comparisons || []).filter((c) => c.ownerId === cleanOwner),
+    whiteLabel: ownerWhiteLabel,
+    updatedAt: db.updatedAt,
+    storageEngine: db.storageEngine,
   };
 }
 
@@ -105,40 +130,38 @@ export function readServerDb(): ServerDatabaseSchema {
 
     const memAudits = globalThis.__SEOSPACE_MEM_DB__?.audits || [];
     const rawAudits = Array.isArray(parsed.audits) ? parsed.audits : [];
-    const seenUrls = new Set<string>();
-    const dedupedAudits: AuditReport[] = [];
+    const seenKeys = new Set<string>();
+    const dedupedAudits: OwnedAuditReport[] = [];
 
-    for (const a of [
-      ...memAudits,
-      ...rawAudits,
-      ...Object.values(SAMPLE_AUDITS),
-    ]) {
+    for (const a of [...memAudits, ...rawAudits]) {
       if (!a || !a.url) continue;
-      const key = normalizeUrlKey(a.url);
-      if (!seenUrls.has(key)) {
-        seenUrls.add(key);
+      // Scope deduplication by ownerId + URL so two different users can audit the same domain privately
+      const key = `${a.ownerId || "unowned"}::${normalizeUrlKey(a.url)}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
         dedupedAudits.push(a);
       }
     }
 
     const db: ServerDatabaseSchema = {
       audits: dedupedAudits,
-      articles:
-        Array.isArray(parsed.articles) && parsed.articles.length > 0
-          ? parsed.articles
-          : globalThis.__SEOSPACE_MEM_DB__?.articles || INITIAL_ARTICLES,
-      leads:
-        Array.isArray(parsed.leads) && parsed.leads.length > 0
-          ? parsed.leads
-          : globalThis.__SEOSPACE_MEM_DB__?.leads || SAMPLE_CAPTURED_LEADS,
+      articles: Array.isArray(parsed.articles)
+        ? parsed.articles
+        : globalThis.__SEOSPACE_MEM_DB__?.articles || [],
+      leads: Array.isArray(parsed.leads)
+        ? parsed.leads
+        : globalThis.__SEOSPACE_MEM_DB__?.leads || [],
       comparisons: Array.isArray(parsed.comparisons)
         ? parsed.comparisons
-        : globalThis.__SEOSPACE_MEM_DB__?.comparisons ||
-          getInitialDb().comparisons,
+        : globalThis.__SEOSPACE_MEM_DB__?.comparisons || [],
       whiteLabel:
         parsed.whiteLabel ||
         globalThis.__SEOSPACE_MEM_DB__?.whiteLabel ||
         DEFAULT_WHITELABEL_CONFIG,
+      whiteLabelsByOwner:
+        parsed.whiteLabelsByOwner ||
+        globalThis.__SEOSPACE_MEM_DB__?.whiteLabelsByOwner ||
+        {},
       updatedAt: parsed.updatedAt || new Date().toISOString(),
       storageEngine: process.env.NEXT_PUBLIC_SUPABASE_URL
         ? "Supabase PostgreSQL + Hybrid Cache"
@@ -383,33 +406,33 @@ export async function readServerDbWithSupabase(): Promise<ServerDatabaseSchema> 
       supabase.from("agency_whitelabel").select("*").eq("id", "default").maybeSingle(),
     ]);
 
-    // Merge Audits from Supabase + Local
-    const supaAudits: AuditReport[] = (auditsRes.data || [])
+    // Merge Audits from Supabase + Local (preserving ownerId)
+    const supaAudits: OwnedAuditReport[] = (auditsRes.data || [])
       .map((row: Record<string, unknown>) => {
         if (
           row.report_payload &&
           typeof row.report_payload === "object" &&
           (row.report_payload as AuditReport).url
         ) {
-          return row.report_payload as AuditReport;
+          return row.report_payload as OwnedAuditReport;
         }
         return null;
       })
-      .filter((a): a is AuditReport => Boolean(a));
+      .filter((a): a is OwnedAuditReport => Boolean(a));
 
-    const seenUrls = new Set<string>();
-    const mergedAudits: AuditReport[] = [];
+    const seenKeys = new Set<string>();
+    const mergedAudits: OwnedAuditReport[] = [];
     for (const a of [...supaAudits, ...localDb.audits]) {
       if (!a || !a.url) continue;
-      const key = normalizeUrlKey(a.url);
-      if (!seenUrls.has(key)) {
-        seenUrls.add(key);
+      const key = `${a.ownerId || "unowned"}::${normalizeUrlKey(a.url)}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
         mergedAudits.push(a);
       }
     }
 
-    // Merge Articles from Supabase + Local
-    const supaArticles: SavedArticle[] = (articlesRes.data || []).map(
+    // Merge Articles from Supabase + Local (no global demo seed injection)
+    const supaArticles: OwnedSavedArticle[] = (articlesRes.data || []).map(
       (row: Record<string, unknown>) => ({
         id: String(row.id),
         title: String(row.title || ""),
@@ -428,26 +451,20 @@ export async function readServerDbWithSupabase(): Promise<ServerDatabaseSchema> 
           : undefined,
         seoScore: Number(row.seo_score || 94),
         status: String(row.status || "Ready to Publish"),
+        ownerId: row.owner_id ? String(row.owner_id) : undefined,
       })
     );
 
     const seenArticleIds = new Set<string>();
-    const mergedArticles: SavedArticle[] = [];
-    const articleSources = [
-      ...supaArticles,
-      ...(Array.isArray(localDb.articles) && localDb.articles.length > 0
-        ? localDb.articles
-        : INITIAL_ARTICLES),
-    ];
-    for (const art of articleSources) {
+    const mergedArticles: OwnedSavedArticle[] = [];
+    for (const art of [...supaArticles, ...(localDb.articles || [])]) {
       if (!art || !art.id) continue;
       if (!seenArticleIds.has(art.id)) {
         seenArticleIds.add(art.id);
         mergedArticles.push(art);
       }
     }
-    const finalArticles =
-      mergedArticles.length > 0 ? mergedArticles : INITIAL_ARTICLES;
+    const finalArticles = mergedArticles;
 
     // Merge Leads
     const supaLeads: CapturedLead[] = (leadsRes.data || []).map(
@@ -581,25 +598,43 @@ export function findAuditInServerDb(urlOrId: string): AuditReport | null {
   );
   if (byDomain) return byDomain;
 
-  return null;
+  // Allow public sample audit slugs (e.g. /report/stripe-com)
+  const sampleHit = Object.values(SAMPLE_AUDITS).find(
+    (s) =>
+      s.id.toLowerCase() === cleanId ||
+      s.domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase() === cleanId ||
+      normalizeUrlKey(s.url) === normTarget ||
+      normalizeUrlKey(s.domain) === normTarget
+  );
+  return sampleHit || null;
 }
 
-export function saveAuditToServerDb(report: AuditReport): AuditReport {
+export function saveAuditToServerDb(
+  report: AuditReport,
+  ownerId?: string
+): OwnedAuditReport {
   const db = readServerDb();
   const normReportUrl = normalizeUrlKey(report.url);
+  const resolvedOwner = ownerId || (report as OwnedAuditReport).ownerId;
 
   const existingMatch = db.audits.find(
-    (a) => a.id === report.id || normalizeUrlKey(a.url) === normReportUrl
+    (a) =>
+      (a.id === report.id || normalizeUrlKey(a.url) === normReportUrl) &&
+      (a.ownerId || "unowned") === (resolvedOwner || "unowned")
   );
-  const finalReport: AuditReport = existingMatch
-    ? { ...report, id: existingMatch.id }
-    : report;
+  const finalReport: OwnedAuditReport = existingMatch
+    ? { ...report, id: existingMatch.id, ownerId: resolvedOwner }
+    : { ...report, ownerId: resolvedOwner };
 
   const filtered = db.audits.filter(
     (a) =>
-      a.id !== finalReport.id && normalizeUrlKey(a.url) !== normReportUrl
+      !(
+        (a.id === finalReport.id ||
+          normalizeUrlKey(a.url) === normReportUrl) &&
+        (a.ownerId || "unowned") === (resolvedOwner || "unowned")
+      )
   );
-  db.audits = [finalReport, ...filtered].slice(0, 100);
+  db.audits = [finalReport, ...filtered].slice(0, 200);
   writeServerDb(db);
 
   // Fire-and-forget sync to Supabase PostgreSQL
@@ -608,50 +643,77 @@ export function saveAuditToServerDb(report: AuditReport): AuditReport {
   return finalReport;
 }
 
-export function saveArticleToServerDb(article: SavedArticle): SavedArticle {
+export function saveArticleToServerDb(
+  article: SavedArticle,
+  ownerId?: string
+): OwnedSavedArticle {
   const db = readServerDb();
-  const exists = db.articles.some((a) => a.id === article.id);
+  const owned: OwnedSavedArticle = {
+    ...article,
+    ownerId: ownerId || (article as OwnedSavedArticle).ownerId,
+  };
+  const exists = db.articles.some((a) => a.id === owned.id);
   db.articles = exists
-    ? db.articles.map((a) => (a.id === article.id ? article : a))
-    : [article, ...db.articles];
+    ? db.articles.map((a) => (a.id === owned.id ? owned : a))
+    : [owned, ...db.articles];
   writeServerDb(db);
 
-  void upsertArticleToSupabase(article);
+  void upsertArticleToSupabase(owned);
 
-  return article;
+  return owned;
 }
 
 export function saveComparisonToServerDb(
-  comparison: DomainComparisonRecord
-): DomainComparisonRecord {
+  comparison: DomainComparisonRecord,
+  ownerId?: string
+): OwnedComparisonRecord {
   const db = readServerDb();
-  const filtered = (db.comparisons || []).filter((c) => c.id !== comparison.id);
-  db.comparisons = [comparison, ...filtered].slice(0, 50);
+  const owned: OwnedComparisonRecord = {
+    ...comparison,
+    ownerId: ownerId || (comparison as OwnedComparisonRecord).ownerId,
+  };
+  const filtered = (db.comparisons || []).filter((c) => c.id !== owned.id);
+  db.comparisons = [owned, ...filtered].slice(0, 100);
   writeServerDb(db);
 
-  void upsertComparisonToSupabase(comparison);
+  void upsertComparisonToSupabase(owned);
 
-  return comparison;
+  return owned;
 }
 
-export function saveLeadToServerDb(lead: CapturedLead): CapturedLead {
+export function saveLeadToServerDb(
+  lead: CapturedLead,
+  ownerId?: string
+): OwnedCapturedLead {
   const db = readServerDb();
-  const exists = (db.leads || []).some((l) => l.id === lead.id);
+  const owned: OwnedCapturedLead = {
+    ...lead,
+    ownerId: ownerId || (lead as OwnedCapturedLead).ownerId,
+  };
+  const exists = (db.leads || []).some((l) => l.id === owned.id);
   db.leads = exists
-    ? db.leads.map((l) => (l.id === lead.id ? lead : l))
-    : [lead, ...(db.leads || [])];
+    ? db.leads.map((l) => (l.id === owned.id ? owned : l))
+    : [owned, ...(db.leads || [])];
   writeServerDb(db);
 
-  void upsertLeadToSupabase(lead);
+  void upsertLeadToSupabase(owned);
 
-  return lead;
+  return owned;
 }
 
 export function saveWhiteLabelToServerDb(
-  config: WhiteLabelConfig
+  config: WhiteLabelConfig,
+  ownerId?: string
 ): WhiteLabelConfig {
   const db = readServerDb();
-  db.whiteLabel = config;
+  if (ownerId) {
+    db.whiteLabelsByOwner = {
+      ...(db.whiteLabelsByOwner || {}),
+      [ownerId]: config,
+    };
+  } else {
+    db.whiteLabel = config;
+  }
   writeServerDb(db);
 
   void upsertWhiteLabelToSupabase(config);

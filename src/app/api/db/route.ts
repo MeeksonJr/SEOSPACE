@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   findAuditInServerDbAsync,
+  getUserScopedDb,
   readServerDb,
   readServerDbWithSupabase,
   saveArticleToServerDb,
@@ -26,6 +27,15 @@ export async function GET(req: NextRequest) {
   const articleId = req.nextUrl.searchParams.get("articleId");
 
   if (auditId) {
+    // Allow public sample audits (e.g. stripe-com) or audits owned by the caller
+    const sampleHit = Object.values(SAMPLE_AUDITS).find(
+      (a) =>
+        a.id === auditId ||
+        a.domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase() === auditId
+    );
+    if (sampleHit) {
+      return NextResponse.json({ audit: sampleHit });
+    }
     const found =
       (await findAuditInServerDbAsync(auditId)) ||
       db.audits.find(
@@ -33,14 +43,22 @@ export async function GET(req: NextRequest) {
           a.id === auditId ||
           a.domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase() === auditId
       );
-    return NextResponse.json({ audit: found || null });
+    if (!found) {
+      return NextResponse.json({ audit: null });
+    }
+    const ownerId = (found as { ownerId?: string }).ownerId;
+    if (ownerId && (!session || session.sub !== ownerId)) {
+      return NextResponse.json({ error: "Access denied." }, { status: 403 });
+    }
+    return NextResponse.json({ audit: found });
   }
 
   if (articleId) {
     if (!session) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
-    const found = db.articles.find((a) => a.id === articleId);
+    const scoped = getUserScopedDb(session.sub, db);
+    const found = scoped.articles.find((a) => a.id === articleId);
     return NextResponse.json({ article: found || null });
   }
 
@@ -56,26 +74,20 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Privacy & Data Protection: Sanitize captured prospect emails and webhook tokens
-  const sanitizedLeads = (db.leads || []).map((lead) => ({
-    ...lead,
-    email: lead.email
-      ? lead.email.replace(/(.{2})(.*)(@.*)/, "$1***$3")
-      : "prospect@client.demo",
-  }));
+  // Strict per-user isolation: return ONLY records belonging to this authenticated user
+  const scoped = getUserScopedDb(session.sub, db);
 
-  const sanitizedWhiteLabel = db.whiteLabel
+  const sanitizedWhiteLabel = scoped.whiteLabel
     ? {
-        ...db.whiteLabel,
-        webhookUrl: db.whiteLabel.webhookUrl
-          ? db.whiteLabel.webhookUrl.split("/").slice(0, 5).join("/") + "/••••••••"
+        ...scoped.whiteLabel,
+        webhookUrl: scoped.whiteLabel.webhookUrl
+          ? scoped.whiteLabel.webhookUrl.split("/").slice(0, 5).join("/") + "/••••••••"
           : undefined,
       }
     : undefined;
 
   return NextResponse.json({
-    ...db,
-    leads: sanitizedLeads,
+    ...scoped,
     whiteLabel: sanitizedWhiteLabel,
   });
 }
@@ -88,11 +100,14 @@ export async function POST(req: NextRequest) {
 
     // Public embeddable lead capture widget can submit leads, but never receives full workspace DB back
     if (body.type === "save_lead" && body.lead) {
-      const saved = saveLeadToServerDb(body.lead);
+      const targetOwnerId = session?.sub || (typeof body.agencyId === "string" ? body.agencyId : undefined);
+      const saved = saveLeadToServerDb(body.lead, targetOwnerId);
       await upsertLeadToSupabase(saved);
 
       const currentDb = readServerDb();
-      const webhookUrl = currentDb.whiteLabel?.webhookUrl;
+      const webhookUrl = targetOwnerId
+        ? currentDb.whiteLabelsByOwner?.[targetOwnerId]?.webhookUrl
+        : undefined;
       let isAllowedWebhook = false;
       if (webhookUrl && /^https?:\/\//i.test(webhookUrl)) {
         try {
@@ -171,59 +186,75 @@ export async function POST(req: NextRequest) {
       if (!gate.allowed) {
         return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
       }
-      const saved = saveWhiteLabelToServerDb(body.whiteLabel);
+      const saved = saveWhiteLabelToServerDb(body.whiteLabel, session.sub);
       await upsertWhiteLabelToSupabase(saved);
       return NextResponse.json({
         ok: true,
         whiteLabel: saved,
-        db: readServerDb(),
+        db: getUserScopedDb(session.sub, readServerDb()),
       });
     }
 
     if (body.type === "save_audit" && body.audit) {
-      const saved = saveAuditToServerDb(body.audit);
+      const saved = saveAuditToServerDb(body.audit, session.sub);
       await upsertAuditToSupabase(saved);
-      return NextResponse.json({ ok: true, audit: saved, db: readServerDb() });
+      return NextResponse.json({
+        ok: true,
+        audit: saved,
+        db: getUserScopedDb(session.sub, readServerDb()),
+      });
     }
 
     if (body.type === "save_article" && body.article) {
-      const saved = saveArticleToServerDb(body.article);
+      const saved = saveArticleToServerDb(body.article, session.sub);
       await upsertArticleToSupabase(saved);
       return NextResponse.json({
         ok: true,
         article: saved,
-        db: readServerDb(),
+        db: getUserScopedDb(session.sub, readServerDb()),
       });
     }
 
     if (body.type === "save_comparison" && body.comparison) {
-      const saved = saveComparisonToServerDb(body.comparison);
+      const saved = saveComparisonToServerDb(body.comparison, session.sub);
       await upsertComparisonToSupabase(saved);
       return NextResponse.json({
         ok: true,
         comparison: saved,
-        db: readServerDb(),
+        db: getUserScopedDb(session.sub, readServerDb()),
       });
     }
 
     if (body.type === "delete_audit" && body.id) {
       const db = readServerDb();
-      db.audits = db.audits.filter((a) => a.id !== body.id);
+      const target = db.audits.find((a) => a.id === body.id);
+      if (target && target.ownerId && target.ownerId !== session.sub) {
+        return NextResponse.json({ error: "Access denied." }, { status: 403 });
+      }
+      db.audits = db.audits.filter(
+        (a) => !(a.id === body.id && a.ownerId === session.sub)
+      );
       writeServerDb(db);
-      if (supabase) {
+      if (supabase && target?.ownerId === session.sub) {
         await supabase.from("audits").delete().eq("id", body.id);
       }
-      return NextResponse.json({ ok: true, db });
+      return NextResponse.json({ ok: true, db: getUserScopedDb(session.sub, db) });
     }
 
     if (body.type === "delete_article" && body.id) {
       const db = readServerDb();
-      db.articles = db.articles.filter((a) => a.id !== body.id);
+      const target = db.articles.find((a) => a.id === body.id);
+      if (target && target.ownerId && target.ownerId !== session.sub) {
+        return NextResponse.json({ error: "Access denied." }, { status: 403 });
+      }
+      db.articles = db.articles.filter(
+        (a) => !(a.id === body.id && a.ownerId === session.sub)
+      );
       writeServerDb(db);
-      if (supabase) {
+      if (supabase && target?.ownerId === session.sub) {
         await supabase.from("articles").delete().eq("id", body.id);
       }
-      return NextResponse.json({ ok: true, db });
+      return NextResponse.json({ ok: true, db: getUserScopedDb(session.sub, db) });
     }
 
     return NextResponse.json({ error: "Invalid operation" }, { status: 400 });

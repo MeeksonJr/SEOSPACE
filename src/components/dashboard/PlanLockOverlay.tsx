@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
-import { Lock, Sparkles, ArrowRight, ShieldCheck } from "lucide-react";
+import React, { useState } from "react";
+import { Lock, Sparkles, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
+import { startStripeCheckout } from "@/lib/stripe/checkout-client";
 
 interface PlanLockOverlayProps {
   requiredPlan: "pro" | "agency";
@@ -19,9 +20,21 @@ export function PlanLockOverlay({
   bulletPoints = [],
   onOpenUpgradeModal,
 }: PlanLockOverlayProps) {
+  const [loading, setLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const plan =
     PRICING_PLANS.find((p) => p.id === requiredPlan) ||
     (requiredPlan === "agency" ? PRICING_PLANS[2] : PRICING_PLANS[1]);
+
+  const handleUpgrade = async () => {
+    setCheckoutError(null);
+    setLoading(true);
+    const result = await startStripeCheckout(requiredPlan, "monthly");
+    if (!result.ok) {
+      setCheckoutError(result.error || "Unable to start checkout.");
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="relative rounded-3xl border-2 border-line bg-card/95 backdrop-blur-md p-8 sm:p-12 text-center text-ink max-w-2xl mx-auto my-8 sp-card-shadow overflow-hidden">
@@ -67,15 +80,21 @@ export function PlanLockOverlay({
 
         {/* Action Buttons */}
         <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <a
-            href={plan.monthlyPaymentLink}
-            target="_blank"
-            rel="noreferrer"
-            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-accent text-[#141413] font-bold text-xs inline-flex items-center justify-center gap-2 hover:opacity-90 transition shadow-xs cursor-pointer"
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleUpgrade}
+            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-accent text-[#141413] font-bold text-xs inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60 transition shadow-xs cursor-pointer"
           >
-            <span>Upgrade to {plan.name} (${plan.monthlyPrice}/mo)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
+            {loading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <>
+                <span>Upgrade to {plan.name} (${plan.monthlyPrice}/mo)</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
 
           {onOpenUpgradeModal && (
             <button
@@ -87,6 +106,12 @@ export function PlanLockOverlay({
             </button>
           )}
         </div>
+
+        {checkoutError && (
+          <div className="text-xs text-rose-600 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2 max-w-md mx-auto">
+            {checkoutError}
+          </div>
+        )}
 
         <div className="pt-3 text-[11px] text-mute flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />

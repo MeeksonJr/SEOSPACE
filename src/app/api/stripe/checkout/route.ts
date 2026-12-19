@@ -18,18 +18,20 @@ export async function POST(req: NextRequest) {
 
     const { planId, billingCycle = "monthly" } = await req.json();
 
-    const selectedPlan =
-      PRICING_PLANS.find((p) => p.id === planId) || PRICING_PLANS[1];
+    const selectedPlan = PRICING_PLANS.find(
+      (p) => p.id === planId && p.monthlyPrice > 0
+    );
+    if (!selectedPlan) {
+      return NextResponse.json(
+        { error: "Invalid subscription plan selected." },
+        { status: 400 }
+      );
+    }
 
-    const priceId =
-      billingCycle === "annual"
-        ? selectedPlan.annualPriceId
-        : selectedPlan.monthlyPriceId;
-
-    const directPaymentLink =
-      billingCycle === "annual"
-        ? selectedPlan.annualPaymentLink
-        : selectedPlan.monthlyPaymentLink;
+    const isAnnual = billingCycle === "annual";
+    const expectedUnitAmount =
+      (isAnnual ? selectedPlan.annualTotal : selectedPlan.monthlyPrice) * 100;
+    const expectedInterval: "year" | "month" = isAnnual ? "year" : "month";
 
     const stripeSecret = process.env.STRIPE_SECRET_KEY;
     const appUrl =
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest) {
       req.headers.get("origin") ||
       "https://seospace.pro";
 
-    if (stripeSecret && stripeSecret.startsWith("sk_") && priceId) {
+    if (stripeSecret && stripeSecret.startsWith("sk_")) {
       const stripe = new Stripe(stripeSecret);
       const checkoutSession = await stripe.checkout.sessions.create({
         mode: "subscription",
@@ -48,8 +50,24 @@ export async function POST(req: NextRequest) {
           userId: session.sub,
           email: session.email,
           planId: selectedPlan.id,
+          billingCycle: isAnnual ? "annual" : "monthly",
         },
-        line_items: [{ price: priceId, quantity: 1 }],
+        // Always charge the exact Seospace AI plan amount & product name
+        // to avoid legacy price ID / old product-name mismatches.
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: expectedUnitAmount,
+              recurring: { interval: expectedInterval },
+              product_data: {
+                name: `Seospace AI — ${selectedPlan.name}`,
+                description: `${selectedPlan.auditsPerMonth}. ${selectedPlan.tagline}`,
+              },
+            },
+          },
+        ],
         allow_promotion_codes: true,
         success_url: `${appUrl}/dashboard?upgraded=${selectedPlan.id}`,
         cancel_url: `${appUrl}/dashboard?tab=billing`,
@@ -59,19 +77,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           url: checkoutSession.url,
           mode: "stripe-session",
+          amountCents: expectedUnitAmount,
         });
       }
     }
 
-    // Fallback to Hosted Stripe Payment Link with prefilled email + client_reference_id
-    const url = new URL(directPaymentLink);
-    url.searchParams.set("prefilled_email", session.email);
-    url.searchParams.set("client_reference_id", session.sub);
-
-    return NextResponse.json({
-      url: url.toString(),
-      mode: "stripe-payment-link",
-    });
+    return NextResponse.json(
+      {
+        error:
+          "Stripe Checkout is not configured on this server yet (missing STRIPE_SECRET_KEY). To prevent billing mismatches, direct payment links are disabled.",
+        code: "STRIPE_NOT_CONFIGURED",
+      },
+      { status: 503 }
+    );
   } catch (err: unknown) {
     const message =
       err instanceof Error ? err.message : "Failed to initialize checkout";

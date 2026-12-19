@@ -83,10 +83,15 @@ import {
   WhiteLabelConfig,
 } from "@/types/audit";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
+import { startStripeCheckout } from "@/lib/stripe/checkout-client";
 import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
 import { PlanLockOverlay } from "@/components/dashboard/PlanLockOverlay";
 import { EmbeddedGeoPanel } from "@/components/dashboard/EmbeddedGeoPanel";
 import { EmbeddedCrawlerPanel } from "@/components/dashboard/EmbeddedCrawlerPanel";
+import {
+  getTourStorageKey,
+  WorkspaceTour,
+} from "@/components/dashboard/WorkspaceTour";
 import { checkAuditQuota, saveWorkspaceUser } from "@/lib/storage/workspace-store";
 
 type DashboardTab =
@@ -172,6 +177,9 @@ function DashboardContent() {
   const [selectedClientId, setSelectedClientId] = useState<string>(() => getActiveClientId());
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [rightGraderOpen, setRightGraderOpen] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [billingLoadingPlan, setBillingLoadingPlan] = useState<"pro" | "agency" | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
 
   function loadArticleIntoState(art: SavedArticle) {
     setEditorTitle(art.title);
@@ -225,6 +233,17 @@ function DashboardContent() {
           setArticles(srvArticles);
         }
       });
+
+      // Automatically open interactive guided tour for newly registered users
+      if (typeof window !== "undefined") {
+        try {
+          if (!localStorage.getItem(getTourStorageKey(srvUser.id))) {
+            setTourOpen(true);
+          }
+        } catch {
+          // ignore
+        }
+      }
     }
 
     initWorkspace();
@@ -976,16 +995,16 @@ function DashboardContent() {
           <div className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-mute mb-1">
             Quick Tools &amp; Outputs
           </div>
-          <Link
-            href={
-              latestAudit ? `/report/${latestAudit.id}` : "/report/voice-one-com"
-            }
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <HelpCircle className="w-4 h-4 text-mute shrink-0" />
-            <span className="truncate">Latest Audit Report</span>
-          </Link>
+          {latestAudit && (
+            <Link
+              href={`/report/${latestAudit.id}`}
+              onClick={() => isMobile && setMobileSidebarOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
+            >
+              <HelpCircle className="w-4 h-4 text-mute shrink-0" />
+              <span className="truncate">Latest Audit Report</span>
+            </Link>
+          )}
           <Link
             href="/compare"
             onClick={() => isMobile && setMobileSidebarOpen(false)}
@@ -1283,6 +1302,15 @@ function DashboardContent() {
             >
               API Docs
             </Link>
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-line bg-stage text-ink hover:bg-card transition cursor-pointer"
+              title="Launch interactive workspace tour"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-accent" />
+              <span>Tour</span>
+            </button>
             <OpenSiteNavigatorButton label="All Pages" />
           </div>
         </header>
@@ -3784,25 +3812,53 @@ function DashboardContent() {
                     </div>
                   </div>
 
-                  <a
-                    href={plan.monthlyPaymentLink}
-                    target={plan.monthlyPrice > 0 ? "_blank" : undefined}
-                    rel="noreferrer"
-                    className={`mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center transition block shadow-xs ${
-                      plan.monthlyPrice > 0
-                        ? "bg-accent text-[#141413] hover:opacity-90"
-                        : "bg-stage border border-line text-ink hover:bg-stage/80"
-                    }`}
-                  >
-                    {plan.monthlyPrice === 0
-                      ? "Starter Plan"
-                      : `Subscribe via Stripe ($${plan.monthlyPrice}/mo) ↗`}
-                  </a>
+                  {plan.monthlyPrice === 0 ? (
+                    <div className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center block shadow-xs bg-stage border border-line text-ink">
+                      {user.plan === "starter" ? "Current Plan (Free)" : "Starter Plan"}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={billingLoadingPlan !== null}
+                      onClick={async () => {
+                        setBillingError(null);
+                        setBillingLoadingPlan(plan.id as "pro" | "agency");
+                        const res = await startStripeCheckout(
+                          plan.id as "pro" | "agency",
+                          "monthly"
+                        );
+                        if (!res.ok) {
+                          setBillingError(res.error || "Unable to start Stripe checkout.");
+                          setBillingLoadingPlan(null);
+                        }
+                      }}
+                      className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs bg-accent text-[#141413] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                    >
+                      {billingLoadingPlan === plan.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <span>Subscribe via Stripe (${plan.monthlyPrice}/mo) ↗</span>
+                      )}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
+
+            {billingError && (
+              <div className="mt-4 text-xs text-rose-600 bg-rose-500/10 border border-rose-500/20 rounded-xl px-4 py-2.5 text-center">
+                {billingError}
+              </div>
+            )}
           </div>
         )}
+
+        <WorkspaceTour
+          userId={user.id}
+          isOpen={tourOpen}
+          onClose={() => setTourOpen(false)}
+          onNavigateTab={(t) => setActiveTab(t as DashboardTab)}
+        />
 
         <PlanUpgradeModal
           isOpen={upgradeModalConfig.isOpen}

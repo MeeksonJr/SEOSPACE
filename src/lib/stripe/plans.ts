@@ -44,18 +44,10 @@ export const PRICING_PLANS: PricingPlan[] = [
     monthlyPrice: 19,
     annualPricePerMonth: 15,
     annualTotal: 180,
-    monthlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID ||
-      "price_1UT5vaFZKCl4K7QEY7LlKX4v",
-    annualPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID ||
-      "price_1UT5vgFZKCl4K7QEF7p1hCNn",
-    monthlyPaymentLink:
-      process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY_LINK ||
-      "https://buy.stripe.com/4gM28reqk2tFaj7ctH9k400",
-    annualPaymentLink:
-      process.env.NEXT_PUBLIC_STRIPE_PRO_ANNUAL_LINK ||
-      "https://buy.stripe.com/7sYdR96XS2tF2QF2T79k401",
+    monthlyPriceId: process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID || "",
+    annualPriceId: process.env.NEXT_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID || "",
+    monthlyPaymentLink: process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY_LINK || "",
+    annualPaymentLink: process.env.NEXT_PUBLIC_STRIPE_PRO_ANNUAL_LINK || "",
     auditsPerMonth: "100 Audits / month",
     highlighted: true,
     features: [
@@ -76,18 +68,10 @@ export const PRICING_PLANS: PricingPlan[] = [
     monthlyPrice: 49,
     annualPricePerMonth: 39,
     annualTotal: 468,
-    monthlyPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_AGENCY_MONTHLY_PRICE_ID ||
-      "price_1UT5vnFZKCl4K7QE3bSWBV22",
-    annualPriceId:
-      process.env.NEXT_PUBLIC_STRIPE_AGENCY_ANNUAL_PRICE_ID ||
-      "price_1UT5vpFZKCl4K7QEBvJ79Uju",
-    monthlyPaymentLink:
-      process.env.NEXT_PUBLIC_STRIPE_AGENCY_MONTHLY_LINK ||
-      "https://buy.stripe.com/3cI6oH3LG6JVdvj2T79k402",
-    annualPaymentLink:
-      process.env.NEXT_PUBLIC_STRIPE_AGENCY_ANNUAL_LINK ||
-      "https://buy.stripe.com/aFafZh81Wb0bezn1P39k403",
+    monthlyPriceId: process.env.NEXT_PUBLIC_STRIPE_AGENCY_MONTHLY_PRICE_ID || "",
+    annualPriceId: process.env.NEXT_PUBLIC_STRIPE_AGENCY_ANNUAL_PRICE_ID || "",
+    monthlyPaymentLink: process.env.NEXT_PUBLIC_STRIPE_AGENCY_MONTHLY_LINK || "",
+    annualPaymentLink: process.env.NEXT_PUBLIC_STRIPE_AGENCY_ANNUAL_LINK || "",
     auditsPerMonth: "Unlimited Audits",
     features: [
       "Unlimited AI SEO, CRO & Compliance audits",
