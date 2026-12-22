@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendWelcomeEmail } from "@/lib/email/resend";
 import {
   attachSessionCookie,
   emptyMonthlyUsage,
@@ -108,6 +109,16 @@ export async function POST(req: NextRequest) {
     });
 
     await syncUserMetadataToSupabase(updated);
+
+    // Non-blocking branded welcome email via Resend (skipped cleanly if RESEND_API_KEY is unset)
+    void sendWelcomeEmail({
+      to: updated.email,
+      name: updated.name,
+      primaryDomain: updated.primaryDomain,
+      planLabel: grantedLabel
+        ? "7-Day Agency Evaluation Trial"
+        : "Starter (Free)",
+    }).catch(() => {});
 
     const caps = getCapabilitiesForUser(updated);
     const effectivePlan = resolveEffectivePlan(updated);

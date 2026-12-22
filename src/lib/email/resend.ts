@@ -1,0 +1,195 @@
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+
+export interface SendEmailResult {
+  ok: boolean;
+  id?: string;
+  skipped?: boolean;
+  error?: string;
+}
+
+function getFromAddress(): string {
+  return process.env.RESEND_FROM_EMAIL || "Seospace AI <noreply@seospace.pro>";
+}
+
+function escapeHtml(input: string): string {
+  return (input || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function wrapEmailLayout(title: string, bodyHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:#efece4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141413;">
+  <div style="max-width:600px;margin:28px auto;background:#faf8f3;border:1px solid #d3cec1;border-radius:20px;overflow:hidden;">
+    <div style="background:#101011;padding:20px 28px;color:#f3f0e8;">
+      <span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">seospace<span style="color:#ff4d14;">+</span></span>
+    </div>
+    <div style="padding:28px;">
+      ${bodyHtml}
+    </div>
+    <div style="padding:16px 28px;border-top:1px solid #d3cec1;font-size:11px;color:#58544c;">
+      Sent by Seospace AI • <a href="https://seospace.pro" style="color:#ff4d14;text-decoration:none;">seospace.pro</a> • <a href="https://seospace.pro/legal/privacy" style="color:#58544c;">Privacy</a>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export async function sendResendEmail(params: {
+  to: string | string[];
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return {
+      ok: false,
+      skipped: true,
+      error: "RESEND_API_KEY is not configured.",
+    };
+  }
+
+  try {
+    const res = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: getFromAddress(),
+        to: Array.isArray(params.to) ? params.to : [params.to],
+        subject: params.subject,
+        html: params.html,
+        ...(params.replyTo ? { reply_to: params.replyTo } : {}),
+      }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      message?: string;
+    };
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data?.message || `Resend returned HTTP ${res.status}`,
+      };
+    }
+
+    return { ok: true, id: data?.id };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to send email.",
+    };
+  }
+}
+
+export async function sendWelcomeEmail(params: {
+  to: string;
+  name: string;
+  primaryDomain?: string;
+  planLabel?: string;
+}): Promise<SendEmailResult> {
+  const safeName = escapeHtml(params.name || "there");
+  const safeDomain = params.primaryDomain ? escapeHtml(params.primaryDomain) : null;
+  const safePlan = escapeHtml(params.planLabel || "Starter (Free)");
+
+  const html = wrapEmailLayout(
+    "Welcome to Seospace AI",
+    `<h1 style="margin:0 0 12px;font-size:22px;color:#141413;">Welcome to Seospace, ${safeName}!</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       Your private workspace is live on the <strong>${safePlan}</strong> plan${
+         safeDomain ? ` and ready to audit <strong>${safeDomain}</strong>` : ""
+       }.
+     </p>
+     <p style="margin:24px 0;">
+       <a href="https://seospace.pro/dashboard" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Open Your Dashboard →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: "Welcome to Seospace AI — Your workspace is ready",
+    html,
+  });
+}
+
+export async function sendAuditReportEmail(params: {
+  to: string;
+  domain: string;
+  score: number;
+  letterGrade: string;
+  reportUrl: string;
+  agencyName?: string;
+}): Promise<SendEmailResult> {
+  const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
+  const safeDomain = escapeHtml(params.domain);
+  const safeUrl = escapeHtml(params.reportUrl);
+
+  const html = wrapEmailLayout(
+    `SEO Audit Report: ${params.domain}`,
+    `<h1 style="margin:0 0 10px;font-size:22px;color:#141413;">Audit Report for ${safeDomain}</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       Prepared by <strong>${senderLabel}</strong>. Here is your latest 5-pillar technical SEO, CRO, GEO, Accessibility, and DNS score:
+     </p>
+     <div style="background:#e4e0d5;border:1px solid #d3cec1;border-radius:16px;padding:18px;text-align:center;margin:16px 0;">
+       <div style="font-size:36px;font-weight:800;color:#141413;">${Number(params.score)}/100</div>
+       <div style="font-size:12px;font-family:monospace;color:#58544c;margin-top:4px;">Grade ${escapeHtml(params.letterGrade)}</div>
+     </div>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         View Full Interactive Report →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `${senderLabel}: ${params.domain} scored ${params.score}/100 (${params.letterGrade})`,
+    html,
+  });
+}
+
+export async function sendLeadAlertEmail(params: {
+  to: string;
+  leadName: string;
+  leadEmail: string;
+  websiteUrl: string;
+  auditScore: number;
+}): Promise<SendEmailResult> {
+  const html = wrapEmailLayout(
+    `New Lead: ${params.websiteUrl}`,
+    `<h1 style="margin:0 0 10px;font-size:20px;color:#141413;">New Inbound Audit Lead Captured</h1>
+     <table style="width:100%;font-size:13px;border-collapse:collapse;margin:14px 0;">
+       <tr><td style="padding:6px 0;color:#58544c;">Name</td><td style="padding:6px 0;font-weight:700;">${escapeHtml(params.leadName)}</td></tr>
+       <tr><td style="padding:6px 0;color:#58544c;">Email</td><td style="padding:6px 0;font-weight:700;">${escapeHtml(params.leadEmail)}</td></tr>
+       <tr><td style="padding:6px 0;color:#58544c;">Website</td><td style="padding:6px 0;font-weight:700;">${escapeHtml(params.websiteUrl)}</td></tr>
+       <tr><td style="padding:6px 0;color:#58544c;">Score</td><td style="padding:6px 0;font-weight:700;">${Number(params.auditScore)}/100</td></tr>
+     </table>
+     <p style="margin:20px 0;">
+       <a href="https://seospace.pro/dashboard?tab=widget" style="display:inline-block;background:#141413;color:#f3f0e8;font-weight:700;font-size:13px;padding:10px 20px;border-radius:999px;text-decoration:none;">
+         Open Lead CRM →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `New Seospace Lead: ${params.leadName} (${params.websiteUrl})`,
+    html,
+    replyTo: params.leadEmail || undefined,
+  });
+}
