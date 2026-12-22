@@ -124,7 +124,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
-      <body className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased selection:bg-[#FF4D14] selection:text-[#141413]">
+      <body className="min-h-screen overflow-x-clip bg-slate-50 text-slate-900 antialiased selection:bg-[#FF4D14] selection:text-[#141413]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSchema) }}

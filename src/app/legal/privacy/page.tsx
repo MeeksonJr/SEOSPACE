@@ -69,43 +69,72 @@ export default function PrivacyPolicyPage() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const [activeSection, setActiveSection] = useState("overview");
 
-  // Real-time ScrollSpy to keep the active section tab synchronized as the user scrolls
+  // Reliable scroll-position ScrollSpy so "X of 9" and active tab always track scrolling
   useEffect(() => {
     const sectionIds = PRIVACY_SECTIONS.map((s) => s.id);
-    const elements = sectionIds
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
+    let ticking = false;
 
-    if (elements.length === 0) return;
+    const updateActive = () => {
+      ticking = false;
+      const nearBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 40;
+      if (nearBottom) {
+        setActiveSection(sectionIds[sectionIds.length - 1]);
+        return;
+      }
 
-    // Check on initial load if there is a hash in the URL
+      const threshold = 180;
+      let current = sectionIds[0];
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= threshold) {
+          current = id;
+        } else {
+          break;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateActive);
+      }
+    };
+
+    const onHash = () => {
+      const targetHash = window.location.hash.replace("#", "");
+      if (sectionIds.includes(targetHash)) {
+        setActiveSection(targetHash);
+      } else {
+        updateActive();
+      }
+    };
+
+    // Sync initial hash immediately, then on scroll/resize/hashchange
     if (window.location.hash) {
       const targetHash = window.location.hash.replace("#", "");
       if (sectionIds.includes(targetHash)) {
         setActiveSection(targetHash);
+      } else {
+        updateActive();
       }
+    } else {
+      updateActive();
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length > 0) {
-          visible.sort(
-            (a, b) =>
-              Math.abs(a.boundingClientRect.top - 120) -
-              Math.abs(b.boundingClientRect.top - 120)
-          );
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      {
-        rootMargin: "-100px 0px -55% 0px",
-        threshold: [0, 0.2, 0.4, 0.6, 0.8, 1],
-      }
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("hashchange", onHash);
+    };
   }, []);
 
   function scrollToSection(id: string) {
@@ -132,7 +161,7 @@ export default function PrivacyPolicyPage() {
     <div className="sp-page min-h-screen flex flex-col bg-paper text-ink font-sans transition-colors duration-300">
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
-      <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[88rem] mx-auto w-full space-y-12">
+      <main className="flex-1 px-4 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-12">
         {/* ====================================================================
             STAGE HEADER
             ==================================================================== */}
@@ -196,10 +225,10 @@ export default function PrivacyPolicyPage() {
         {/* ====================================================================
             MAIN CLAUSES WITH STICKY TOC & REAL-TIME SCROLLSPY
             ==================================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 relative">
-          {/* Sticky Sidebar Column: Stretches full track height, sticky inner container stays pinned */}
-          <aside className="lg:col-span-4 no-print">
-            <div className="sticky top-28 space-y-4 max-h-[calc(100vh-8.5rem)] overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 relative items-start">
+          {/* Sticky Sidebar Column: Pinned at top while right clauses scroll */}
+          <aside className="lg:col-span-3 xl:col-span-3 lg:sticky lg:top-24 lg:self-start no-print">
+            <div className="space-y-4 max-h-[calc(100vh-7.5rem)] overflow-y-auto pr-1">
               <div className="p-6 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="sp-eyebrow text-accent">Document Sections</span>
@@ -249,7 +278,7 @@ export default function PrivacyPolicyPage() {
           </aside>
 
           {/* Right Clauses */}
-          <div className="lg:col-span-8 space-y-8">
+          <div className="lg:col-span-9 xl:col-span-9 space-y-8">
             {/* Section 1 */}
             <section id="overview" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
               <h2 className="text-xl font-extrabold text-ink tracking-tight">1. Privacy Summary</h2>

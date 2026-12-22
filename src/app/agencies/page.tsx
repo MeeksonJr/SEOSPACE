@@ -97,7 +97,7 @@ export default function AgencyShowcasePage() {
     <div className="sp-page min-h-screen flex flex-col bg-paper text-ink font-sans transition-colors duration-300">
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
-      <main className="flex-1 px-4 sm:px-6 py-8 sm:py-12 max-w-6xl mx-auto w-full space-y-10">
+      <main className="flex-1 px-4 sm:px-6 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-10">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-brand/10 text-brand border border-brand/25">

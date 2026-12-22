@@ -197,7 +197,7 @@ Sitemap: ${sitemapUrl}
     <div className="sp-page min-h-screen flex flex-col bg-paper text-ink font-sans transition-colors duration-300">
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
-      <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[88rem] mx-auto w-full space-y-10">
+      <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-10">
         {/* ====================================================================
             HEADER & TOOL TABS STAGE
             ==================================================================== */}
