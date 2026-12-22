@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
       letterGrade,
       reportUrl,
       agencyName,
+      ownerId: session.sub,
     });
 
     if (result.skipped) {

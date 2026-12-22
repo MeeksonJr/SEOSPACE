@@ -427,115 +427,121 @@ function ReportContent() {
       )}
 
       <div className="flex-1 min-w-0 pb-20">
-      {/* Single Sleek Top Action Bar (Hidden when printing to PDF) */}
-      <header className="no-print bg-night text-[#f3f0e8] px-4 sm:px-6 border-b border-[#2a2a2c] sticky top-0 z-30">
-        <div className="w-full max-w-[116rem] mx-auto h-14 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3 min-w-0">
-            {user.authenticated && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setMobileSidebarOpen(true)}
-                  aria-label="Open Workspace Sidebar"
-                  className="lg:hidden px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#f3f0e8] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Menu className="w-3.5 h-3.5 text-accent" />
-                  <span>Sidebar</span>
-                </button>
-                {!desktopSidebarOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setDesktopSidebarOpen(true)}
-                    className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#f3f0e8] cursor-pointer"
-                  >
-                    <PanelLeftOpen className="w-3.5 h-3.5 text-accent" />
-                    <span>Sidebar</span>
-                  </button>
-                )}
-              </>
-            )}
-            <Link
-              href="/dashboard"
-              className="text-[#c8c5bc] hover:text-[#f3f0e8] inline-flex items-center gap-1.5 font-medium transition shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Dashboard</span>
-            </Link>
-            <span className="text-[#3a3a3c] shrink-0">|</span>
-            <Link href="/" className="hidden md:inline-flex shrink-0">
-              <SeospaceLogo darkText={false} size="sm" />
-            </Link>
-            <span className="hidden md:inline text-[#3a3a3c] shrink-0">|</span>
-            <strong className="text-[#f3f0e8] font-mono truncate max-w-[180px] sm:max-w-[260px]">
-              {report.domain}
-            </strong>
-            <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono shrink-0">
-              <Database className="w-3 h-3" />
-              {freshlyFetched ? "Live Scan" : "Saved Snapshot"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href={`/compare?primary=${encodeURIComponent(report.url)}`}
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-cobalt hover:opacity-90 text-white font-semibold items-center gap-1.5 cursor-pointer transition"
-            >
-              <span>Compare</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => handleLiveRescan(undefined, true)}
-              disabled={rescanning}
-              className="px-2.5 py-1.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
-              title="Fetch latest live audit data"
-            >
-              {rescanning ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden sm:inline">{rescanning ? "Scanning..." : "Refresh"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (user.plan !== "agency") {
-                  setUpgradeReason("feature_locked");
-                  setShowUpgradeModal(true);
-                  return;
-                }
-                setWhiteLabelPreview(!whiteLabelPreview);
-              }}
-              className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl font-semibold border transition cursor-pointer text-xs ${
-                user.plan !== "agency"
-                  ? "bg-accent/10 border-accent/30 text-accent"
-                  : whiteLabelPreview
-                  ? "bg-accent/20 border-accent/40 text-accent font-bold"
-                  : "bg-black/30 border-[#2a2a2c] text-[#c8c5bc] hover:text-[#f3f0e8]"
-              }`}
-            >
-              {user.plan !== "agency"
-                ? "White-Label"
-                : whiteLabelPreview
-                ? "White-Label: ON"
-                : "White-Label: OFF"}
-            </button>
-
-            {/* Combined Export Dropdown */}
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
+      {/* Unified Workspace Top Bar (Matches /dashboard header; hidden when printing) */}
+      <header className="no-print sticky top-0 z-30 bg-card/95 backdrop-blur-md border-b border-line px-4 sm:px-6 h-14 flex items-center justify-between gap-2 text-xs text-ink">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {user.authenticated && (
+            <>
               <button
                 type="button"
-                aria-expanded={exportMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setExportMenuOpen((v) => !v)}
-                className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open Workspace Sidebar"
+                className="lg:hidden px-2.5 py-1.5 rounded-xl bg-stage hover:bg-stage/80 text-ink border border-line text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>{copiedLink ? "Copied!" : "Export"}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+                <Menu className="w-4 h-4 text-accent" />
+                <span>Sidebar</span>
               </button>
+              {!desktopSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setDesktopSidebarOpen(true)}
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stage hover:bg-stage/80 text-ink border border-line text-xs font-bold cursor-pointer transition"
+                >
+                  <PanelLeftOpen className="w-3.5 h-3.5 text-accent" />
+                  <span>Open Sidebar</span>
+                </button>
+              )}
+            </>
+          )}
+
+          {(!user.authenticated || !desktopSidebarOpen) && (
+            <Link href="/" className="shrink-0">
+              <SeospaceLogo size="sm" auto />
+            </Link>
+          )}
+
+          <Link
+            href="/dashboard"
+            className="text-mute hover:text-ink inline-flex items-center gap-1 font-semibold transition shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Overview</span>
+          </Link>
+          <span className="text-line shrink-0">|</span>
+          <strong className="text-ink font-mono truncate max-w-[160px] sm:max-w-[260px]">
+            {report.domain}
+          </strong>
+          <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-mono shrink-0">
+            <Database className="w-3 h-3" />
+            {freshlyFetched ? "Live Scan" : "Saved Snapshot"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Link
+            href={
+              user.authenticated
+                ? `/dashboard?tab=compare&primary=${encodeURIComponent(report.url)}`
+                : `/compare?primary=${encodeURIComponent(report.url)}`
+            }
+            className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-cobalt hover:opacity-90 text-white font-semibold items-center gap-1.5 cursor-pointer transition"
+          >
+            <span>Compare</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => handleLiveRescan(undefined, true)}
+            disabled={rescanning}
+            className="px-2.5 py-1.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            title="Fetch latest live audit data"
+          >
+            {rescanning ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">{rescanning ? "Scanning..." : "Refresh"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (user.plan !== "agency") {
+                setUpgradeReason("feature_locked");
+                setShowUpgradeModal(true);
+                return;
+              }
+              setWhiteLabelPreview(!whiteLabelPreview);
+            }}
+            className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl font-semibold border transition cursor-pointer text-xs ${
+              user.plan !== "agency"
+                ? "bg-accent/10 border-accent/30 text-accent"
+                : whiteLabelPreview
+                ? "bg-accent/20 border-accent/40 text-accent font-bold"
+                : "bg-stage border-line text-ink hover:bg-card"
+            }`}
+          >
+            {user.plan !== "agency"
+              ? "White-Label"
+              : whiteLabelPreview
+              ? "White-Label: ON"
+              : "White-Label: OFF"}
+          </button>
+
+          {/* Combined Export Dropdown */}
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setExportMenuOpen((v) => !v)}
+              className="px-2.5 py-1.5 rounded-xl bg-stage hover:bg-card border border-line text-ink font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{copiedLink ? "Copied!" : "Export"}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+            </button>
 
               {exportMenuOpen && (
                 <div
@@ -636,9 +642,8 @@ function ReportContent() {
             </div>
 
             <ThemeToggleButton isDark={isDark} onToggle={toggleTheme} size="sm" />
-            <OpenSiteNavigatorButton variant="dark" label="All Pages" />
+            <OpenSiteNavigatorButton variant="light" label="All Pages" />
           </div>
-        </div>
       </header>
 
       {/* Branded Report Header (only visible when white-label agency name is configured, or when printing) */}

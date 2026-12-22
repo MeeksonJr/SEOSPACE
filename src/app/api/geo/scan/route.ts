@@ -1,7 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateGeminiJson } from "@/lib/ai/gemini-client";
 import { GeoScanResult } from "@/types/audit";
-import { checkAndConsumeServerQuota } from "@/lib/auth/session";
+import {
+  checkAndConsumeServerQuota,
+  getSessionFromRequest,
+} from "@/lib/auth/session";
+import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+
+async function saveGeoScanToSupabase(
+  ownerId: string | undefined,
+  result: GeoScanResult,
+  signals: { llmsOk: boolean; robotsAiOk: boolean; jsonLdOk: boolean }
+): Promise<void> {
+  if (!ownerId) return;
+  try {
+    const supabase = getServerSupabaseAdmin();
+    if (!supabase) return;
+    const slug = `${result.domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${Date.now().toString(36)}`;
+    await supabase.from("geo_scans").insert({
+      id: `geo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      slug,
+      owner_id: ownerId,
+      domain: result.domain,
+      brand_name: result.brandName || result.domain,
+      visibility_score: result.overallVisibilityScore || 0,
+      llms_txt_ok: signals.llmsOk,
+      robots_ai_ok: signals.robotsAiOk,
+      json_ld_ok: signals.jsonLdOk,
+      payload_json: result,
+    });
+  } catch {
+    // non-blocking
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
+  const supabase = getServerSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json({ scans: [] });
+  }
+  try {
+    const { data } = await supabase
+      .from("geo_scans")
+      .select("id, slug, domain, brand_name, visibility_score, llms_txt_ok, robots_ai_ok, json_ld_ok, payload_json, created_at")
+      .eq("owner_id", session.sub)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    return NextResponse.json({ scans: data || [] });
+  } catch {
+    return NextResponse.json({ scans: [] });
+  }
+}
 
 function cleanDomain(input: string): string {
   let d = (input || "").trim().toLowerCase();
@@ -325,6 +381,13 @@ Return strict JSON matching this structure:
             : deterministicFallback.actionableRecommendations,
       };
 
+      const session = getSessionFromRequest(req);
+      await saveGeoScanToSupabase(session?.sub, result, {
+        llmsOk: Boolean(llmsCheck),
+        robotsAiOk: !robotsCheck.blocksAi,
+        jsonLdOk: homeCheck.hasJsonLd,
+      });
+
       return NextResponse.json(result);
     }
 
@@ -339,6 +402,12 @@ Return strict JSON matching this structure:
       Math.min(98, fallback.overallVisibilityScore + liveBonus)
     );
     fallback.modelUsed = `Live Domain Probe (llms.txt:${llmsCheck ? "✓" : "✕"}, JSON-LD:${homeCheck.hasJsonLd ? "✓" : "✕"}) + Baseline Estimate`;
+    const session = getSessionFromRequest(req);
+    await saveGeoScanToSupabase(session?.sub, fallback, {
+      llmsOk: Boolean(llmsCheck),
+      robotsAiOk: !robotsCheck.blocksAi,
+      jsonLdOk: homeCheck.hasJsonLd,
+    });
     return NextResponse.json(fallback);
   } catch (err: unknown) {
     return NextResponse.json(

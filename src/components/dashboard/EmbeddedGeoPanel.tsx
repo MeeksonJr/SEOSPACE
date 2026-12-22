@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  History,
   Loader2,
   Search,
   Sparkles,
@@ -13,6 +14,15 @@ import {
 } from "lucide-react";
 import { GeoScanResult } from "@/types/audit";
 import { getByokConfig } from "@/lib/storage/workspace-store";
+
+interface GeoHistoryItem {
+  id: string;
+  slug: string;
+  domain: string;
+  visibility_score: number;
+  created_at: string;
+  payload_json: GeoScanResult;
+}
 
 interface EmbeddedGeoPanelProps {
   defaultDomain?: string;
@@ -27,8 +37,30 @@ export function EmbeddedGeoPanel({
   const [queryInput, setQueryInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<GeoScanResult | null>(null);
+  const [history, setHistory] = useState<GeoHistoryItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const loadHistory = async () => {
+    try {
+      const res = await fetch("/api/geo/scan", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data?.scans) ? data.scans : [];
+        setHistory(rows);
+        if (!result && rows[0]?.payload_json) {
+          setResult(rows[0].payload_json);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    void loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (defaultDomain && defaultDomain !== "*") {
@@ -64,6 +96,7 @@ export function EmbeddedGeoPanel({
         return;
       }
       setResult(data);
+      void loadHistory();
     } catch {
       setErrorMsg("Network error running GEO visibility scan.");
     } finally {
@@ -138,6 +171,33 @@ export function EmbeddedGeoPanel({
           </button>
         </div>
       </form>
+
+      {history.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase text-mute mr-1">
+            <History className="w-3.5 h-3.5 text-accent" />
+            Recent GEO Scans:
+          </span>
+          {history.slice(0, 6).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setResult(item.payload_json);
+                setDomainInput(item.domain);
+              }}
+              className={`px-3 py-1 rounded-full border text-xs font-mono transition cursor-pointer ${
+                result?.domain === item.domain &&
+                result?.timestamp === item.payload_json?.timestamp
+                  ? "bg-ink text-paper border-ink"
+                  : "bg-card border-line text-ink hover:bg-stage"
+              }`}
+            >
+              {item.domain} ({item.visibility_score}/100)
+            </button>
+          ))}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs font-semibold text-rose-600 dark:text-rose-400">

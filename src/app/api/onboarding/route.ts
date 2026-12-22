@@ -118,6 +118,7 @@ export async function POST(req: NextRequest) {
       planLabel: grantedLabel
         ? "7-Day Agency Evaluation Trial"
         : "Starter (Free)",
+      ownerId: updated.id,
     }).catch(() => {});
 
     const caps = getCapabilitiesForUser(updated);

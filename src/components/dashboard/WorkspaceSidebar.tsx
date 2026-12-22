@@ -11,6 +11,7 @@ import {
   Home,
   Layers,
   LayoutGrid,
+  Mail,
   Palette,
   PanelLeftClose,
   Sparkles,
@@ -33,6 +34,7 @@ export type WorkspaceTab =
   | "docs"
   | "whitelabel"
   | "widget"
+  | "emails"
   | "billing";
 
 interface WorkspaceSidebarProps {
@@ -112,6 +114,7 @@ export function WorkspaceSidebar({
       items: [
         { id: "whitelabel", label: "White-Label & BYOK", icon: Palette },
         { id: "widget", label: `Lead CRM (${leadsCount})`, icon: Users },
+        { id: "emails", label: "Emails & Deliveries", icon: Mail },
         { id: "billing", label: "Billing & Plans", icon: CreditCard },
       ],
     },

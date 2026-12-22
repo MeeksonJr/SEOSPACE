@@ -1,6 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CrawledPageItem, SitemapCrawlResult } from "@/types/audit";
-import { checkAndConsumeServerQuota } from "@/lib/auth/session";
+import {
+  checkAndConsumeServerQuota,
+  getSessionFromRequest,
+} from "@/lib/auth/session";
+import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+
+async function saveCrawlToSupabase(
+  ownerId: string | undefined,
+  result: SitemapCrawlResult
+): Promise<void> {
+  if (!ownerId) return;
+  try {
+    const supabase = getServerSupabaseAdmin();
+    if (!supabase) return;
+    const slug = `${result.domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${Date.now().toString(36)}`;
+    const broken =
+      (result.statusBreakdown?.broken4xx || 0) +
+      (result.statusBreakdown?.serverErrors5xx || 0);
+    await supabase.from("sitemap_crawls").upsert({
+      id: `crawl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      slug,
+      owner_id: ownerId,
+      domain: result.domain,
+      health_score: result.healthScore || 0,
+      total_urls: result.totalUrls || 0,
+      broken_count: broken,
+      avg_ttfb_ms: result.metrics?.avgResponseTimeMs || 0,
+      payload_json: result,
+    });
+  } catch {
+    // non-blocking
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401 }
+    );
+  }
+  const supabase = getServerSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json({ crawls: [] });
+  }
+  try {
+    const { data } = await supabase
+      .from("sitemap_crawls")
+      .select("id, slug, domain, health_score, total_urls, broken_count, avg_ttfb_ms, payload_json, created_at")
+      .eq("owner_id", session.sub)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    return NextResponse.json({ crawls: data || [] });
+  } catch {
+    return NextResponse.json({ crawls: [] });
+  }
+}
 
 function cleanDomain(input: string): string {
   let d = (input || "").trim().toLowerCase();
@@ -486,7 +543,7 @@ export async function POST(req: NextRequest) {
           Math.round(100 - (broken4xx * 10 + redirects3xx * 4 + missingDescriptions * 2 + missingTitles * 3))
         );
 
-        return NextResponse.json({
+        const payload: SitemapCrawlResult & { isSimulatedFallback: boolean } = {
           domain,
           sitemapUrl,
           crawledAt: new Date().toISOString(),
@@ -507,14 +564,22 @@ export async function POST(req: NextRequest) {
             avgResponseTimeMs: avgResponse,
           },
           pages,
-        });
+        };
+        const session = getSessionFromRequest(req);
+        await saveCrawlToSupabase(session?.sub, payload);
+        return NextResponse.json(payload);
       }
     } catch {
       // Fall through to simulated fallback if remote completely blocked/unreachable
     }
 
-    const fallback = generateDeterministicCrawl(domain);
-    return NextResponse.json({ ...fallback, isSimulatedFallback: true });
+    const fallback = {
+      ...generateDeterministicCrawl(domain),
+      isSimulatedFallback: true,
+    };
+    const session = getSessionFromRequest(req);
+    await saveCrawlToSupabase(session?.sub, fallback);
+    return NextResponse.json(fallback);
   } catch (err: unknown) {
     return NextResponse.json(generateDeterministicCrawl("seospace.pro"));
   }

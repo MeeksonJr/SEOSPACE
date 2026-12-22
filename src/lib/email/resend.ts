@@ -1,3 +1,5 @@
+import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
 export interface SendEmailResult {
@@ -54,6 +56,9 @@ export async function sendResendEmail(params: {
   subject: string;
   html: string;
   replyTo?: string;
+  ownerId?: string;
+  templateType?: string;
+  relatedSlug?: string;
 }): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -65,6 +70,7 @@ export async function sendResendEmail(params: {
   }
 
   try {
+    const recipients = Array.isArray(params.to) ? params.to : [params.to];
     const res = await fetch(RESEND_ENDPOINT, {
       method: "POST",
       headers: {
@@ -73,7 +79,7 @@ export async function sendResendEmail(params: {
       },
       body: JSON.stringify({
         from: getFromAddress(),
-        to: Array.isArray(params.to) ? params.to : [params.to],
+        to: recipients,
         subject: params.subject,
         html: params.html,
         ...(params.replyTo ? { reply_to: params.replyTo } : {}),
@@ -92,6 +98,27 @@ export async function sendResendEmail(params: {
       };
     }
 
+    // Non-blocking audit log in Supabase email_logs
+    if (params.ownerId) {
+      try {
+        const supabase = getServerSupabaseAdmin();
+        if (supabase) {
+          await supabase.from("email_logs").insert({
+            id: `eml-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            owner_id: params.ownerId,
+            resend_id: data?.id || null,
+            to_email: recipients.join(", "),
+            subject: params.subject,
+            template_type: params.templateType || "transactional",
+            related_slug: params.relatedSlug || null,
+            status: "sent",
+          });
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+
     return { ok: true, id: data?.id };
   } catch (err: unknown) {
     return {
@@ -106,6 +133,7 @@ export async function sendWelcomeEmail(params: {
   name: string;
   primaryDomain?: string;
   planLabel?: string;
+  ownerId?: string;
 }): Promise<SendEmailResult> {
   const safeName = escapeHtml(params.name || "there");
   const safeDomain = params.primaryDomain ? escapeHtml(params.primaryDomain) : null;
@@ -130,6 +158,9 @@ export async function sendWelcomeEmail(params: {
     to: params.to,
     subject: "Welcome to Seospace AI — Your workspace is ready",
     html,
+    ownerId: params.ownerId,
+    templateType: "welcome",
+    relatedSlug: params.primaryDomain,
   });
 }
 
@@ -140,6 +171,7 @@ export async function sendAuditReportEmail(params: {
   letterGrade: string;
   reportUrl: string;
   agencyName?: string;
+  ownerId?: string;
 }): Promise<SendEmailResult> {
   const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
   const safeDomain = escapeHtml(params.domain);
@@ -166,6 +198,9 @@ export async function sendAuditReportEmail(params: {
     to: params.to,
     subject: `${senderLabel}: ${params.domain} scored ${params.score}/100 (${params.letterGrade})`,
     html,
+    ownerId: params.ownerId,
+    templateType: "audit_report",
+    relatedSlug: params.domain,
   });
 }
 
@@ -175,6 +210,7 @@ export async function sendLeadAlertEmail(params: {
   leadEmail: string;
   websiteUrl: string;
   auditScore: number;
+  ownerId?: string;
 }): Promise<SendEmailResult> {
   const html = wrapEmailLayout(
     `New Lead: ${params.websiteUrl}`,
@@ -197,5 +233,8 @@ export async function sendLeadAlertEmail(params: {
     subject: `New Seospace Lead: ${params.leadName} (${params.websiteUrl})`,
     html,
     replyTo: params.leadEmail || undefined,
+    ownerId: params.ownerId,
+    templateType: "lead_alert",
+    relatedSlug: params.websiteUrl,
   });
 }

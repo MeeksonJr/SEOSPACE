@@ -96,6 +96,9 @@ export async function POST(req: NextRequest) {
         void sendResendEmail({
           to: email,
           subject: `Your Seospace AI ${plan === "agency" ? "Agency" : "Professional"} plan is active`,
+          ownerId: updated.id,
+          templateType: "plan_upgrade",
+          relatedSlug: plan,
           html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#faf8f3;border:1px solid #d3cec1;border-radius:16px;padding:24px;color:#141413;max-width:560px;margin:20px auto;">
             <h2 style="margin:0 0 10px;">You're upgraded to ${planTitle}</h2>
             <p style="font-size:14px;color:#58544c;line-height:1.6;">Thanks for subscribing to Seospace AI. All features and quotas for your new plan are unlocked right now.</p>

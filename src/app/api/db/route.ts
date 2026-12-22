@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
           leadEmail: saved.email || "unknown",
           websiteUrl: saved.websiteUrl || "",
           auditScore: saved.auditScore || 0,
+          ownerId: targetOwnerId,
         }).catch(() => {});
       }
       let isAllowedWebhook = false;

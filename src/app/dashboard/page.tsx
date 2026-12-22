@@ -91,6 +91,7 @@ import { EmbeddedCrawlerPanel } from "@/components/dashboard/EmbeddedCrawlerPane
 import { EmbeddedComparePanel } from "@/components/dashboard/EmbeddedComparePanel";
 import { EmbeddedToolsPanel } from "@/components/dashboard/EmbeddedToolsPanel";
 import { EmbeddedDocsPanel } from "@/components/dashboard/EmbeddedDocsPanel";
+import { EmbeddedEmailsPanel } from "@/components/dashboard/EmbeddedEmailsPanel";
 import {
   WorkspaceSidebar,
   WorkspaceTab,
@@ -291,6 +292,7 @@ function DashboardContent() {
         "docs",
         "whitelabel",
         "widget",
+        "emails",
         "billing",
       ].includes(
         tabParam
@@ -1008,6 +1010,8 @@ function DashboardContent() {
                 ? "White-Label PDF & BYOK Vault"
                 : activeTab === "widget"
                 ? "Lead Capture CRM"
+                : activeTab === "emails"
+                ? "Emails & Deliveries"
                 : "Subscription & Stripe Billing"}
             </span>
           </div>
@@ -1189,7 +1193,7 @@ function DashboardContent() {
                 ].map((t) => (
                   <button
                     key={t.id}
-                    onClick={() => setActiveTab(t.id as DashboardTab)}
+                    onClick={() => handleSelectTab(t.id as DashboardTab)}
                     className={`px-3.5 py-1.5 rounded-full transition cursor-pointer ${
                       activeTab === t.id
                         ? "bg-ink text-paper shadow-xs border border-ink"
@@ -1395,14 +1399,14 @@ function DashboardContent() {
                               setLinkedDomain(latestAudit.domain);
                               setLinkedAuditId(latestAudit.id);
                               setFocusKeyword(kw);
-                              setActiveTab("editor");
+                              handleSelectTab("editor");
                               triggerGenerateFullArticle(
                                 kw,
                                 latestAudit.domain,
                                 latestAudit.id
                               );
                             } else {
-                              setActiveTab("editor");
+                              handleSelectTab("editor");
                             }
                           }}
                           className="px-4 py-2 rounded-xl border border-line bg-stage hover:bg-stage/80 text-xs font-semibold text-ink transition cursor-pointer"
@@ -1645,7 +1649,7 @@ function DashboardContent() {
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveTab("editor");
+                                handleSelectTab("editor");
                                 setEditorViewMode("library");
                                 setLibraryDomainFilter(item.domain);
                               }}
@@ -3230,13 +3234,14 @@ function DashboardContent() {
                   <Mail className="w-3.5 h-3.5 text-brand" />
                   <span>Send Digest Test</span>
                 </button>
-                <Link
-                  href="/sitemap-crawler"
-                  className="sp-btn sp-btn-primary !py-2 !px-3.5 text-xs font-bold flex items-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab("crawler")}
+                  className="sp-btn sp-btn-primary !py-2 !px-3.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>Sitemap Crawler ↗</span>
-                </Link>
+                  <span>Sitemap Crawler</span>
+                </button>
               </div>
             </div>
 
@@ -3491,6 +3496,10 @@ function DashboardContent() {
                 creditsLimit: user.creditsLimit,
               })
             }
+            onAuditUrl={(targetUrl) => {
+              setScanUrl(targetUrl);
+              handleSelectTab("overview");
+            }}
           />
         )}
 
@@ -3518,9 +3527,10 @@ function DashboardContent() {
         {activeTab === "compare" && (
           <EmbeddedComparePanel
             defaultPrimary={
-              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+              searchParams.get("primary") ||
+              (agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
                 ? agencyClients.find((c) => c.id === selectedClientId)?.domain
-                : user.primaryDomain || "linear.app"
+                : user.primaryDomain || "linear.app")
             }
             onQuotaExceeded={(featureName) =>
               setUpgradeModalConfig({
@@ -3563,6 +3573,8 @@ function DashboardContent() {
             }
           />
         )}
+
+        {activeTab === "emails" && <EmbeddedEmailsPanel />}
 
         {/* ============================================================
             TAB 5: BILLING & LIVE STRIPE CHECKOUT
@@ -3698,7 +3710,7 @@ function DashboardContent() {
           userId={user.id}
           isOpen={tourOpen}
           onClose={() => setTourOpen(false)}
-          onNavigateTab={(t) => setActiveTab(t as DashboardTab)}
+          onNavigateTab={(t) => handleSelectTab(t as DashboardTab)}
         />
 
         <PlanUpgradeModal
