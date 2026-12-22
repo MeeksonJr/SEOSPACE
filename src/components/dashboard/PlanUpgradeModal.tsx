@@ -15,6 +15,7 @@ interface PlanUpgradeModalProps {
   lockedFeatureName?: string;
   targetPlan?: "pro" | "agency";
   isTrial?: boolean;
+  trialEndsAt?: string | null;
 }
 
 export function PlanUpgradeModal({
@@ -27,6 +28,7 @@ export function PlanUpgradeModal({
   lockedFeatureName,
   targetPlan = "pro",
   isTrial = false,
+  trialEndsAt = null,
 }: PlanUpgradeModalProps) {
   const [loadingPlan, setLoadingPlan] = useState<"pro" | "agency" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -46,6 +48,16 @@ export function PlanUpgradeModal({
   const agencyPlan = PRICING_PLANS.find((p) => p.id === "agency") || PRICING_PLANS[2];
 
   const isQuotaReached = reason === "audit_limit";
+  const isPaidAgency = !isTrial && currentPlan === "agency";
+  const isPaidPro = !isTrial && currentPlan === "pro";
+  const formattedTrialEnd =
+    isTrial && trialEndsAt
+      ? new Date(trialEndsAt).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
 
   const handleCheckout = async (planId: "pro" | "agency") => {
     setCheckoutError(null);
@@ -76,8 +88,29 @@ export function PlanUpgradeModal({
 
         {/* Modal Header */}
         <div className="text-center max-w-lg mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 text-accent border border-accent/25 text-xs font-mono font-bold mb-3">
-            {isQuotaReached ? (
+          <div
+            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold mb-3 border ${
+              isTrial
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                : isPaidAgency || isPaidPro
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                : "bg-accent/15 text-accent border-accent/25"
+            }`}
+          >
+            {isTrial ? (
+              <>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  ACTIVE {currentPlan.toUpperCase()} TRIAL
+                  {formattedTrialEnd ? ` • ENDS ${formattedTrialEnd.toUpperCase()}` : ""}
+                </span>
+              </>
+            ) : isPaidAgency || isPaidPro ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>CURRENT PLAN: {currentPlan.toUpperCase()}</span>
+              </>
+            ) : isQuotaReached ? (
               <>
                 <Zap className="w-3.5 h-3.5 fill-accent" />
                 <span>MONTHLY AUDIT LIMIT REACHED</span>
@@ -91,13 +124,27 @@ export function PlanUpgradeModal({
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold text-ink font-display tracking-tight">
-            {isQuotaReached
+            {isTrial
+              ? `You're on a ${currentPlan === "agency" ? "7-Day Agency Trial" : "7-Day Pro Trial"}`
+              : isPaidAgency
+              ? "You're on Agency White-Label"
+              : isPaidPro
+              ? "Manage or Upgrade Your Plan"
+              : isQuotaReached
               ? `You've used all ${creditsLimit} of ${creditsLimit} audits this month`
               : `Unlock ${lockedFeatureName || "Advanced Agency Features"}`}
           </h2>
 
           <p className="mt-2 text-xs sm:text-sm text-mute leading-relaxed">
-            {isQuotaReached
+            {isTrial
+              ? `Your evaluation trial unlocks ${currentPlan === "agency" ? "all Agency features" : "Pro features"}${
+                  formattedTrialEnd ? ` through ${formattedTrialEnd}` : ""
+                }. Subscribe below anytime to keep access uninterrupted after your trial ends.`
+              : isPaidAgency
+              ? "Your account has full access to unlimited audits, white-label PDF/DOCX exports, Lead CRM, and BYOK."
+              : isPaidPro
+              ? "You're currently subscribed to Professional. Upgrade to Agency White-Label anytime for unlimited audits and branded reports."
+              : isQuotaReached
               ? `Your current ${currentPlan.toUpperCase()} plan is limited to ${creditsLimit} audits per month. Upgrade today to continue auditing websites and generating client reports.`
               : `This tool is reserved for our paying members. Choose a plan below to unlock immediate access and expand your agency growth.`}
           </p>
@@ -149,9 +196,13 @@ export function PlanUpgradeModal({
               </div>
             </div>
 
-            {!isTrial && (currentPlan === "pro" || currentPlan === "agency") ? (
+            {currentPlan === "agency" ? (
               <div className="mt-5 w-full py-2.5 px-4 rounded-xl bg-stage border border-line text-mute font-bold text-xs text-center">
-                {currentPlan === "pro" ? "Current Plan" : "Included in Agency"}
+                {isTrial ? "Included in Agency Trial" : "Included in Agency"}
+              </div>
+            ) : !isTrial && currentPlan === "pro" ? (
+              <div className="mt-5 w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs text-center">
+                ✓ Current Plan
               </div>
             ) : (
               <button

@@ -1055,15 +1055,29 @@ function DashboardContent() {
 
       <div className="p-3 rounded-2xl bg-stage border border-line">
           <div className="flex items-center justify-between text-xs font-bold text-ink">
-            <span className="uppercase font-mono tracking-wider">{user.plan} PLAN</span>
+            <span className="uppercase font-mono tracking-wider">
+              {user.trialCode &&
+              user.trialEndsAt &&
+              new Date(user.trialEndsAt).getTime() > Date.now()
+                ? `${user.plan} TRIAL`
+                : `${user.plan} PLAN`}
+            </span>
             <span
               className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                user.plan === "starter" && (user.creditsUsed || 0) >= 3
+                user.trialCode &&
+                user.trialEndsAt &&
+                new Date(user.trialEndsAt).getTime() > Date.now()
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                  : user.plan === "starter" && (user.creditsUsed || 0) >= 3
                   ? "bg-amber-500/15 text-amber-600 border border-amber-500/25"
                   : "bg-accent/15 text-accent border border-accent/25"
               }`}
             >
-              {user.plan === "agency"
+              {user.trialCode &&
+              user.trialEndsAt &&
+              new Date(user.trialEndsAt).getTime() > Date.now()
+                ? `Ends ${new Date(user.trialEndsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                : user.plan === "agency"
                 ? "Unlimited"
                 : `${user.creditsUsed || 0} / ${
                     user.creditsLimit || (user.plan === "pro" ? 100 : 3)
@@ -1256,16 +1270,30 @@ function DashboardContent() {
               }
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-stage border border-line text-[11px] font-mono hover:border-accent transition cursor-pointer"
             >
-              <span className="font-bold uppercase text-ink">{user.plan}</span>
+              <span className="font-bold uppercase text-ink">
+                {user.trialCode &&
+                user.trialEndsAt &&
+                new Date(user.trialEndsAt).getTime() > Date.now()
+                  ? `${user.plan} TRIAL`
+                  : user.plan}
+              </span>
               <span className="text-mute">•</span>
               <span
                 className={
-                  user.plan === "starter" && (user.creditsUsed || 0) >= 3
+                  user.trialCode &&
+                  user.trialEndsAt &&
+                  new Date(user.trialEndsAt).getTime() > Date.now()
+                    ? "text-amber-700 dark:text-amber-300 font-bold"
+                    : user.plan === "starter" && (user.creditsUsed || 0) >= 3
                     ? "text-amber-600 font-bold"
                     : "text-mute"
                 }
               >
-                {user.plan === "agency"
+                {user.trialCode &&
+                user.trialEndsAt &&
+                new Date(user.trialEndsAt).getTime() > Date.now()
+                  ? `Ends ${new Date(user.trialEndsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                  : user.plan === "agency"
                   ? "Unlimited"
                   : `${user.creditsUsed || 0}/${
                       user.creditsLimit || (user.plan === "pro" ? 100 : 3)
@@ -3900,6 +3928,7 @@ function DashboardContent() {
               user.trialEndsAt &&
               new Date(user.trialEndsAt).getTime() > Date.now()
           )}
+          trialEndsAt={user.trialEndsAt || null}
           creditsUsed={user.creditsUsed || 0}
           creditsLimit={user.creditsLimit || (user.plan === "pro" ? 100 : 3)}
         />

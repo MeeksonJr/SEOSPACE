@@ -19,6 +19,7 @@ import {
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
 import { checkAndConsumeServerQuota, getSessionFromRequest } from "@/lib/auth/session";
 import { SAMPLE_AUDITS } from "@/lib/sample-audits";
+import { sendLeadAlertEmail } from "@/lib/email/resend";
 
 export async function GET(req: NextRequest) {
   const session = getSessionFromRequest(req);
@@ -105,9 +106,21 @@ export async function POST(req: NextRequest) {
       await upsertLeadToSupabase(saved);
 
       const currentDb = readServerDb();
-      const webhookUrl = targetOwnerId
-        ? currentDb.whiteLabelsByOwner?.[targetOwnerId]?.webhookUrl
+      const ownerWl = targetOwnerId
+        ? currentDb.whiteLabelsByOwner?.[targetOwnerId]
         : undefined;
+      const webhookUrl = ownerWl?.webhookUrl;
+
+      // Optional non-blocking Resend lead alert email to the agency owner
+      if (ownerWl?.contactEmail && ownerWl.contactEmail.includes("@")) {
+        void sendLeadAlertEmail({
+          to: ownerWl.contactEmail,
+          leadName: saved.name || "Website Visitor",
+          leadEmail: saved.email || "unknown",
+          websiteUrl: saved.websiteUrl || "",
+          auditScore: saved.auditScore || 0,
+        }).catch(() => {});
+      }
       let isAllowedWebhook = false;
       if (webhookUrl && /^https?:\/\//i.test(webhookUrl)) {
         try {

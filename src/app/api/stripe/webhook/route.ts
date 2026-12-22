@@ -8,6 +8,7 @@ import {
   upsertUserRecord,
 } from "@/lib/auth/session";
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+import { sendResendEmail } from "@/lib/email/resend";
 
 function inferPlanFromAmount(amountCents: number | null | undefined): PlanTier {
   if (!amountCents) return "pro";
@@ -88,6 +89,19 @@ export async function POST(req: NextRequest) {
         });
 
         await syncUserMetadataToSupabase(updated);
+
+        // Non-blocking plan upgrade confirmation email via Resend
+        const planTitle =
+          plan === "agency" ? "Agency White-Label ($49/mo)" : "Professional ($19/mo)";
+        void sendResendEmail({
+          to: email,
+          subject: `Your Seospace AI ${plan === "agency" ? "Agency" : "Professional"} plan is active`,
+          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#faf8f3;border:1px solid #d3cec1;border-radius:16px;padding:24px;color:#141413;max-width:560px;margin:20px auto;">
+            <h2 style="margin:0 0 10px;">You're upgraded to ${planTitle}</h2>
+            <p style="font-size:14px;color:#58544c;line-height:1.6;">Thanks for subscribing to Seospace AI. All features and quotas for your new plan are unlocked right now.</p>
+            <p style="margin:20px 0;"><a href="https://seospace.pro/dashboard" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;padding:10px 20px;border-radius:999px;text-decoration:none;font-size:13px;">Open Dashboard →</a></p>
+          </div>`,
+        }).catch(() => {});
       }
     }
 
