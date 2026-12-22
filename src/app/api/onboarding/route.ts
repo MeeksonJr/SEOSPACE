@@ -37,9 +37,9 @@ export async function POST(req: NextRequest) {
         ? body.userRoleType
         : "founder";
 
-    if (!primaryDomain || !primaryDomain.includes(".")) {
+    if (primaryDomain && !primaryDomain.includes(".")) {
       return NextResponse.json(
-        { error: "Please enter a valid primary website domain (e.g. yoursite.com)." },
+        { error: "Please enter a valid primary website domain (e.g. yoursite.com) or leave blank." },
         { status: 400 }
       );
     }
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
     const updated = upsertUserRecord({
       ...existing,
       companyName: companyName || existing.companyName || `${existing.name} Workspace`,
-      primaryDomain,
+      primaryDomain: primaryDomain || existing.primaryDomain || undefined,
       userRoleType,
       heardFrom,
       plan: nextPlan,

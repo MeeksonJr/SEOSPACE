@@ -80,9 +80,9 @@ export default function OnboardingPage() {
       .replace(/^www\./, "")
       .split("/")[0];
 
-    if (!cleanDomain || !cleanDomain.includes(".")) {
+    if (cleanDomain && !cleanDomain.includes(".")) {
       setStep(1);
-      setErrorMsg("Please enter a valid domain name (e.g. yourcompany.com).");
+      setErrorMsg("Please enter a valid domain name (e.g. yourcompany.com) or leave blank.");
       return;
     }
 
@@ -120,22 +120,24 @@ export default function OnboardingPage() {
         saveWorkspaceUser({ ...data.user, authenticated: true });
       }
 
-      // Immediately kick off their 1st real domain audit so the dashboard lands populated
-      setStatusLabel(`Running your initial technical SEO, CRO & GEO audit on ${cleanDomain}...`);
-      try {
-        const auditRes = await fetch("/api/audit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: `https://${cleanDomain}`, forceRefresh: true }),
-        });
-        if (auditRes.ok) {
-          const auditData = await auditRes.json();
-          if (auditData?.report) {
-            saveAuditReport(auditData.report, false);
+      if (cleanDomain) {
+        // Immediately kick off their 1st real domain audit so the dashboard lands populated
+        setStatusLabel(`Running your initial technical SEO, CRO & GEO audit on ${cleanDomain}...`);
+        try {
+          const auditRes = await fetch("/api/audit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: `https://${cleanDomain}`, forceRefresh: true }),
+          });
+          if (auditRes.ok) {
+            const auditData = await auditRes.json();
+            if (auditData?.report) {
+              saveAuditReport(auditData.report, false);
+            }
           }
+        } catch {
+          // Non-fatal if target domain blocks crawler during initial onboarding
         }
-      } catch {
-        // Non-fatal if target domain blocks crawler during initial onboarding
       }
 
       router.push(
@@ -268,7 +270,7 @@ export default function OnboardingPage() {
                       htmlFor="onboarding-domain"
                       className="block text-xs font-semibold text-ink mb-1.5 font-mono"
                     >
-                      Primary Website Domain *
+                      Primary Website Domain (Optional)
                     </label>
                     <div className="relative">
                       <Globe
@@ -278,10 +280,9 @@ export default function OnboardingPage() {
                       <input
                         id="onboarding-domain"
                         type="text"
-                        required
                         value={primaryDomain}
                         onChange={(e) => setPrimaryDomain(e.target.value)}
-                        placeholder="example.com"
+                        placeholder="example.com (optional)"
                         className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
@@ -302,8 +303,8 @@ export default function OnboardingPage() {
                     onClick={() => {
                       setErrorMsg("");
                       const clean = primaryDomain.trim();
-                      if (!clean || !clean.includes(".")) {
-                        setErrorMsg("Enter a valid domain (e.g. stripe.com) to continue.");
+                      if (clean && !clean.includes(".")) {
+                        setErrorMsg("Enter a valid domain (e.g. stripe.com) or leave blank.");
                         return;
                       }
                       setStep(2);
