@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   PublicFooter,
   PublicNavbar,
   usePublicTheme,
 } from "@/components/ui/PublicChrome";
+import { isAuthenticatedWorkspace } from "@/lib/storage/workspace-store";
 
 interface EndpointDef {
   id: string;
@@ -26,7 +27,7 @@ const ENDPOINTS: EndpointDef[] = [
     description:
       "Returns the saved database snapshot for any previously audited URL in <15ms, or runs a full live Edge Crawler + Cloudflare DoH DNS + DOM scan when forceRefresh: true is passed.",
     defaultBody: JSON.stringify(
-      { url: "https://voice-one.com/services/", forceRefresh: false },
+      { url: "https://stripe.com", forceRefresh: false },
       null,
       2
     ),
@@ -38,7 +39,7 @@ const ENDPOINTS: EndpointDef[] = [
     title: "Live Cloudflare 1.1.1.1 DNS, SPF, DMARC & MX Inspector",
     description:
       "Queries Cloudflare DNS-over-HTTPS in real time for A, AAAA (IPv6), MX, SPF TXT, _dmarc TXT, and Nameservers.",
-    defaultBody: JSON.stringify({ domain: "voice-one.com" }, null, 2),
+    defaultBody: JSON.stringify({ domain: "stripe.com" }, null, 2),
   },
   {
     id: "keywords",
@@ -48,7 +49,7 @@ const ENDPOINTS: EndpointDef[] = [
     description:
       "Generates high-intent commercial and transactional keyword opportunities with 55-character article headlines via Seospace Neural Engine v4.2.",
     defaultBody: JSON.stringify(
-      { query: "24/7 virtual receptionist service" },
+      { query: "technical seo audit software" },
       null,
       2
     ),
@@ -63,8 +64,8 @@ const ENDPOINTS: EndpointDef[] = [
     defaultBody: JSON.stringify(
       {
         action: "generate_article",
-        focusKeyword: "Virtual Receptionist Answering Service",
-        linkedDomain: "voice-one.com",
+        focusKeyword: "Technical SEO & GEO Optimization Guide",
+        linkedDomain: "stripe.com",
       },
       null,
       2
@@ -76,7 +77,7 @@ const WEBHOOKS = [
   {
     event: "audit.completed",
     desc: "Fires whenever a URL scan completes with full 5-pillar scores, Core Web Vitals, and DNS security intelligence.",
-    sample: '{"event": "audit.completed", "url": "https://voice-one.com/services/", "overallScore": 88}',
+    sample: '{"event": "audit.completed", "url": "https://stripe.com", "overallScore": 92}',
   },
   {
     event: "lead.captured",
@@ -100,6 +101,11 @@ export default function ApiDocsPage() {
   const [running, setRunning] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [copiedCurl, setCopiedCurl] = useState(false);
+  const [signedInBanner, setSignedInBanner] = useState(false);
+
+  useEffect(() => {
+    setSignedInBanner(isAuthenticatedWorkspace());
+  }, []);
 
   async function handleExecuteRequest() {
     setRunning(true);
@@ -144,6 +150,19 @@ export default function ApiDocsPage() {
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
       <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-10">
+        {signedInBanner && (
+          <div className="rounded-2xl border border-accent/35 bg-accent/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-ink">
+              You are signed in — test authenticated REST API endpoints inside your dashboard workspace.
+            </span>
+            <Link
+              href="/dashboard?tab=docs"
+              className="px-3.5 py-1.5 rounded-xl bg-accent text-[#141413] font-bold hover:opacity-90 transition"
+            >
+              Open in Dashboard Workspace →
+            </Link>
+          </div>
+        )}
         {/* ====================================================================
             STAGE HEADER
             ==================================================================== */}

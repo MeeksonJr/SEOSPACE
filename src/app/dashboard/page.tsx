@@ -88,21 +88,20 @@ import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
 import { PlanLockOverlay } from "@/components/dashboard/PlanLockOverlay";
 import { EmbeddedGeoPanel } from "@/components/dashboard/EmbeddedGeoPanel";
 import { EmbeddedCrawlerPanel } from "@/components/dashboard/EmbeddedCrawlerPanel";
+import { EmbeddedComparePanel } from "@/components/dashboard/EmbeddedComparePanel";
+import { EmbeddedToolsPanel } from "@/components/dashboard/EmbeddedToolsPanel";
+import { EmbeddedDocsPanel } from "@/components/dashboard/EmbeddedDocsPanel";
+import {
+  WorkspaceSidebar,
+  WorkspaceTab,
+} from "@/components/dashboard/WorkspaceSidebar";
 import {
   getTourStorageKey,
   WorkspaceTour,
 } from "@/components/dashboard/WorkspaceTour";
 import { checkAuditQuota, saveWorkspaceUser } from "@/lib/storage/workspace-store";
 
-type DashboardTab =
-  | "overview"
-  | "crawler"
-  | "geo"
-  | "editor"
-  | "whitelabel"
-  | "widget"
-  | "serp"
-  | "billing";
+type DashboardTab = WorkspaceTab;
 
 function DashboardContent() {
   const router = useRouter();
@@ -281,7 +280,19 @@ function DashboardContent() {
     const tabParam = (rawTab === "leads" ? "widget" : rawTab) as DashboardTab;
     if (
       tabParam &&
-      ["overview", "crawler", "geo", "editor", "whitelabel", "widget", "serp", "billing"].includes(
+      [
+        "overview",
+        "crawler",
+        "geo",
+        "serp",
+        "editor",
+        "compare",
+        "tools",
+        "docs",
+        "whitelabel",
+        "widget",
+        "billing",
+      ].includes(
         tabParam
       )
     ) {
@@ -849,314 +860,57 @@ function DashboardContent() {
     return articles.filter((a) => a.linkedDomain === libraryDomainFilter);
   }, [articles, libraryDomainFilter]);
 
+  const handleSelectTab = (tab: WorkspaceTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState(null, "", url.toString());
+    }
+  };
+
   const sidebarInnerContent = (isMobile = false) => (
-    <div className="flex flex-col h-full min-h-0 bg-card text-ink">
-      {/* Fixed Top Brand & Agency Pill */}
-      <div className="shrink-0 pb-3 border-b border-line">
-        <div className="flex items-center justify-between px-1.5 py-1">
-          <Link href="/" onClick={() => isMobile && setMobileSidebarOpen(false)}>
-            <SeospaceLogo size="sm" auto />
-          </Link>
-          <div className="flex items-center gap-1.5">
-            <Link
-              href="/admin"
-              onClick={() => isMobile && setMobileSidebarOpen(false)}
-              title="Owner Admin Portal"
-              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-stage text-mute hover:text-ink transition border border-line"
-            >
-              Admin
-            </Link>
-            {isMobile ? (
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(false)}
-                title="Close Sidebar"
-                className="p-1.5 rounded-lg bg-stage hover:bg-stage/80 text-ink cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDesktopSidebarOpen(false)}
-                title="Collapse Left Sidebar"
-                className="px-2 py-1 rounded-lg bg-stage hover:bg-stage/80 text-mute hover:text-ink text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition border border-line"
-              >
-                <PanelLeftClose className="w-3.5 h-3.5" />
-                <span>Hide</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-3 p-2.5 rounded-2xl bg-stage border border-line flex items-center justify-between">
-          <div className="flex items-center gap-2.5 truncate">
-            <div className="w-6 h-6 rounded-lg bg-accent text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {whiteLabel.agencyName.charAt(0)}
-            </div>
-            <span className="text-xs font-semibold text-ink truncate">
-              {whiteLabel.agencyName || "Seospace Agency"}
-            </span>
-          </div>
-          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent uppercase shrink-0">
-            {user.plan}
-          </span>
-        </div>
-
-        {/* Multi-Client Agency Project Switcher */}
-        <div className="mt-2.5 p-2.5 rounded-2xl bg-stage border border-line space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-mute">
-            <span>Active Client Scope</span>
-            <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand font-bold text-[9px]">
-              Multi-Seat
-            </span>
-          </div>
-          <select
-            value={selectedClientId}
-            onChange={(e) => {
-              const val = e.target.value;
-              setSelectedClientId(val);
-              setActiveClientId(val);
-            }}
-            className="w-full px-2 py-1.5 rounded-xl border border-line bg-card text-ink text-xs font-semibold focus:outline-none focus:border-brand cursor-pointer"
-          >
-            {agencyClients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.id === "all"
-                  ? "All Clients (Portfolio)"
-                  : `${client.name} ($${client.monthlyRetainerUsd}/mo)`}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Independently Scrollable Middle Navigation */}
-      <div className="flex-1 overflow-y-auto min-h-0 py-3 space-y-5 pr-0.5">
-        <div>
-          <div className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-mute mb-2">
-            Workspace Menu
-          </div>
-          <nav className="space-y-1">
-            {[
-              { id: "overview", label: "Home & Intelligence", icon: Home },
-              { id: "crawler", label: "Sitemap Crawler", icon: Layers },
-              { id: "geo", label: "GEO AI Visibility", icon: Sparkles },
-              {
-                id: "serp",
-                label: `SERP & Keywords (${monitoredDomains[0]?.keywords?.length || 4})`,
-                icon: TrendingUp,
-              },
-              {
-                id: "editor",
-                label: `AI Articles (${articles.length})`,
-                icon: BookOpen,
-              },
-              {
-                id: "whitelabel",
-                label: "White-Label & BYOK",
-                icon: Palette,
-              },
-              {
-                id: "widget",
-                label: `Lead CRM (${leads.length})`,
-                icon: Users,
-              },
-              { id: "billing", label: "Billing & Plans", icon: CreditCard },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id as DashboardTab);
-                    if (isMobile) setMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? "bg-ink text-paper border border-ink shadow-sm"
-                      : "text-mute hover:bg-stage hover:text-ink"
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      active ? "text-accent" : "text-mute"
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-1 pt-2 border-t border-line">
-          <div className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-mute mb-1">
-            Quick Tools &amp; Outputs
-          </div>
-          {latestAudit && (
-            <Link
-              href={`/report/${latestAudit.id}`}
-              onClick={() => isMobile && setMobileSidebarOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-            >
-              <HelpCircle className="w-4 h-4 text-mute shrink-0" />
-              <span className="truncate">Latest Audit Report</span>
-            </Link>
-          )}
-          <Link
-            href="/compare"
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <Globe className="w-4 h-4 text-accent shrink-0" />
-            <span className="truncate">Competitor Battlecard</span>
-          </Link>
-          <Link
-            href="/tools"
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <Code className="w-4 h-4 text-accent shrink-0" />
-            <span className="truncate">Schema &amp; DNS Tools</span>
-          </Link>
-          <Link
-            href="/docs"
-            onClick={() => isMobile && setMobileSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-mute hover:bg-stage hover:text-ink"
-          >
-            <LayoutGrid className="w-4 h-4 text-cobalt shrink-0" />
-            <span className="truncate">REST API Docs</span>
-          </Link>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-stage border border-line">
-          <div className="text-xs font-bold text-ink flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span>Seospace Neural Engine</span>
-          </div>
-          <p className="text-[11px] text-mute mt-1 leading-relaxed">
-            Seospace edge crawling &amp; mathematical grading active.
-          </p>
-          <button
-            onClick={() => {
-              setActiveTab("editor");
-              setEditorViewMode("write");
-              setShowNewArticleModal(true);
-              if (isMobile) setMobileSidebarOpen(false);
-            }}
-            className="mt-2 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
-          >
-            + Generate New AI Article
-          </button>
-        </div>
-      </div>
-
-      <div className="p-3 rounded-2xl bg-stage border border-line">
-          <div className="flex items-center justify-between text-xs font-bold text-ink">
-            <span className="uppercase font-mono tracking-wider">
-              {user.trialCode &&
-              user.trialEndsAt &&
-              new Date(user.trialEndsAt).getTime() > Date.now()
-                ? `${user.plan} TRIAL`
-                : `${user.plan} PLAN`}
-            </span>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                user.trialCode &&
-                user.trialEndsAt &&
-                new Date(user.trialEndsAt).getTime() > Date.now()
-                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
-                  : user.plan === "starter" && (user.creditsUsed || 0) >= 3
-                  ? "bg-amber-500/15 text-amber-600 border border-amber-500/25"
-                  : "bg-accent/15 text-accent border border-accent/25"
-              }`}
-            >
-              {user.trialCode &&
-              user.trialEndsAt &&
-              new Date(user.trialEndsAt).getTime() > Date.now()
-                ? `Ends ${new Date(user.trialEndsAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                : user.plan === "agency"
-                ? "Unlimited"
-                : `${user.creditsUsed || 0} / ${
-                    user.creditsLimit || (user.plan === "pro" ? 100 : 3)
-                  } Audits`}
-            </span>
-          </div>
-          <div className="w-full bg-line rounded-full h-1.5 mt-2 overflow-hidden">
-            <div
-              className={`h-full transition-all ${
-                user.plan === "starter" && (user.creditsUsed || 0) >= 3
-                  ? "bg-amber-500"
-                  : "bg-accent"
-              }`}
-              style={{
-                width:
-                  user.plan === "agency"
-                    ? "100%"
-                    : `${Math.min(
-                        100,
-                        Math.round(
-                          ((user.creditsUsed || 0) /
-                            (user.creditsLimit ||
-                              (user.plan === "pro" ? 100 : 3))) *
-                            100
-                        )
-                      )}%`,
-              }}
-            />
-          </div>
-          {user.plan !== "agency" && (
-            <button
-              type="button"
-              onClick={() =>
-                setUpgradeModalConfig({
-                  isOpen: true,
-                  reason:
-                    user.plan === "starter" && (user.creditsUsed || 0) >= 3
-                      ? "audit_limit"
-                      : "feature_locked",
-                  targetPlan: user.plan === "starter" ? "pro" : "agency",
-                  currentPlan: user.plan,
-                  creditsUsed: user.creditsUsed,
-                  creditsLimit: user.creditsLimit,
-                })
-              }
-              className="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-accent text-[#141413] text-[11px] font-bold text-center hover:opacity-90 transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
-            >
-              <span>Upgrade Plan ↗</span>
-            </button>
-          )}
-        </div>
-
-      {/* Fixed Bottom User Profile Bar */}
-      <div className="shrink-0 pt-3 border-t border-line flex items-center justify-between px-1.5">
-        <div className="flex items-center gap-2.5 truncate">
-          <div className="w-8 h-8 rounded-full bg-ink text-paper font-bold text-xs flex items-center justify-center shrink-0">
-            {user.name.charAt(0)}
-          </div>
-          <div className="leading-tight truncate">
-            <div className="text-xs font-bold text-ink truncate">
-              {user.name}
-            </div>
-            <div className="text-[10px] text-mute truncate">
-              {user.email}
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            await logoutWorkspaceUser();
-            router.push("/login");
-          }}
-          className="text-[10px] font-semibold text-mute hover:text-ink shrink-0 ml-2 cursor-pointer"
-        >
-          Sign Out
-        </button>
-      </div>
-    </div>
+    <WorkspaceSidebar
+      user={user}
+      activeTab={activeTab}
+      onSelectTab={handleSelectTab}
+      latestAuditId={latestAudit?.id || null}
+      serpCount={monitoredDomains[0]?.keywords?.length || 0}
+      articlesCount={articles.length}
+      leadsCount={leads.length}
+      agencyClients={agencyClients}
+      selectedClientId={selectedClientId}
+      onChangeClientId={(val) => {
+        setSelectedClientId(val);
+        setActiveClientId(val);
+      }}
+      onNewArticle={() => {
+        handleSelectTab("editor");
+        setEditorViewMode("write");
+        setShowNewArticleModal(true);
+      }}
+      onOpenUpgrade={() =>
+        setUpgradeModalConfig({
+          isOpen: true,
+          reason:
+            user.plan === "starter" && (user.creditsUsed || 0) >= 3
+              ? "audit_limit"
+              : "feature_locked",
+          targetPlan: user.plan === "starter" ? "pro" : "agency",
+          currentPlan: user.plan,
+          creditsUsed: user.creditsUsed,
+          creditsLimit: user.creditsLimit,
+        })
+      }
+      onSignOut={async () => {
+        await logoutWorkspaceUser();
+        router.push("/login");
+      }}
+      isMobile={isMobile}
+      onClose={() =>
+        isMobile ? setMobileSidebarOpen(false) : setDesktopSidebarOpen(false)
+      }
+    />
   );
 
   if (authChecking) {
@@ -1244,6 +998,12 @@ function DashboardContent() {
                 ? "SERP & Keyword Monitor"
                 : activeTab === "editor"
                 ? "AI SEO Content Studio"
+                : activeTab === "compare"
+                ? "Competitor Battlecard"
+                : activeTab === "tools"
+                ? "Schema, /llms.txt & DNS Tools"
+                : activeTab === "docs"
+                ? "REST API & Webhook Docs"
                 : activeTab === "whitelabel"
                 ? "White-Label PDF & BYOK Vault"
                 : activeTab === "widget"
@@ -1306,30 +1066,6 @@ function DashboardContent() {
               )}
             </button>
             <ThemeToggleButton isDark={isDark} onToggle={toggleTheme} size="sm" />
-            <Link
-              href="/"
-              className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold text-mute hover:text-ink hover:bg-stage transition"
-            >
-              Home
-            </Link>
-            <Link
-              href="/compare"
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold text-mute hover:text-ink hover:bg-stage transition"
-            >
-              Battlecard
-            </Link>
-            <Link
-              href="/tools"
-              className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold text-mute hover:text-ink hover:bg-stage transition"
-            >
-              Free Tools
-            </Link>
-            <Link
-              href="/docs"
-              className="hidden xl:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold text-mute hover:text-ink hover:bg-stage transition"
-            >
-              API Docs
-            </Link>
             <button
               type="button"
               onClick={() => setTourOpen(true)}
@@ -3775,6 +3511,55 @@ function DashboardContent() {
                 creditsUsed: user.creditsUsed,
                 creditsLimit: user.creditsLimit,
               })
+            }
+          />
+        )}
+
+        {activeTab === "compare" && (
+          <EmbeddedComparePanel
+            defaultPrimary={
+              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+                ? agencyClients.find((c) => c.id === selectedClientId)?.domain
+                : user.primaryDomain || "linear.app"
+            }
+            onQuotaExceeded={(featureName) =>
+              setUpgradeModalConfig({
+                isOpen: true,
+                reason: "audit_limit",
+                lockedFeatureName: featureName,
+                targetPlan: "pro",
+                currentPlan: user.plan,
+                creditsUsed: user.creditsUsed,
+                creditsLimit: user.creditsLimit,
+              })
+            }
+            onDraftOutrankArticle={(keyword, domain) => {
+              setFocusKeyword(keyword);
+              setLinkedDomain(domain);
+              handleSelectTab("editor");
+              setEditorViewMode("write");
+              setShowNewArticleModal(true);
+            }}
+          />
+        )}
+
+        {activeTab === "tools" && (
+          <EmbeddedToolsPanel
+            defaultBrand={user.companyName || "Seospace AI"}
+            defaultDomain={
+              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+                ? agencyClients.find((c) => c.id === selectedClientId)?.domain
+                : user.primaryDomain || "seospace.pro"
+            }
+          />
+        )}
+
+        {activeTab === "docs" && (
+          <EmbeddedDocsPanel
+            defaultDomain={
+              agencyClients.find((c) => c.id === selectedClientId)?.domain !== "*"
+                ? agencyClients.find((c) => c.id === selectedClientId)?.domain
+                : user.primaryDomain || "stripe.com"
             }
           />
         )}

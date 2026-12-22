@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,16 +17,21 @@ import {
   Eye,
   Globe,
   Loader2,
+  Mail,
+  Menu,
+  PanelLeftOpen,
   Printer,
   RefreshCw,
   Share2,
   Sparkles,
+  X,
 } from "lucide-react";
 import { SeospaceLogo } from "@/components/ui/SeospaceLogo";
 import { SegmentedGauge } from "@/components/ui/SegmentedGauge";
 import { OpenSiteNavigatorButton } from "@/components/ui/SiteNavigatorDrawer";
 import { usePublicTheme, ThemeToggleButton } from "@/components/ui/PublicChrome";
 import { PlanUpgradeModal } from "@/components/dashboard/PlanUpgradeModal";
+import { WorkspaceSidebar } from "@/components/dashboard/WorkspaceSidebar";
 import {
   checkAuditQuota,
   fetchServerSessionUser,
@@ -35,6 +40,7 @@ import {
   getWhiteLabelConfig,
   getWorkspaceUser,
   gradeArticleReal,
+  logoutWorkspaceUser,
   saveAuditReport,
   SavedArticle,
   syncFromServerDb,
@@ -45,6 +51,7 @@ import { AuditReport, PillarKey, WhiteLabelConfig } from "@/types/audit";
 
 function ReportContent() {
   const { isDark, toggleTheme } = usePublicTheme(false);
+  const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
   const reportId = (params?.id as string) || "stripe-com";
@@ -81,6 +88,15 @@ function ReportContent() {
   const [copiedPatch, setCopiedPatch] = useState<string | null>(null);
   const [previewLocked, setPreviewLocked] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailRecipient, setEmailRecipient] = useState("");
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -310,12 +326,134 @@ function ReportContent() {
     setTimeout(() => setCopiedIndex(null), 2000);
   }
 
+  async function handleSendReportEmail(e: React.FormEvent) {
+    e.preventDefault();
+    if (!emailRecipient.trim()) return;
+    setEmailSending(true);
+    setEmailFeedback(null);
+    try {
+      const res = await fetch("/api/email/send-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: emailRecipient.trim(),
+          domain: report.domain,
+          score: report.overallScore,
+          letterGrade: report.letterGrade,
+          reportUrl:
+            typeof window !== "undefined"
+              ? window.location.href
+              : `https://seospace.pro/report/${report.id}`,
+          agencyName:
+            whiteLabelPreview && whiteLabel.agencyName?.trim()
+              ? whiteLabel.agencyName.trim()
+              : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEmailFeedback({
+          ok: false,
+          text: data?.error || "Could not send email report.",
+        });
+        return;
+      }
+      setEmailFeedback({
+        ok: true,
+        text: `Audit report emailed to ${emailRecipient.trim()}!`,
+      });
+      setEmailRecipient("");
+    } catch {
+      setEmailFeedback({
+        ok: false,
+        text: "Network error while sending report email.",
+      });
+    } finally {
+      setEmailSending(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-paper text-ink pb-20 font-sans">
+    <div className="min-h-screen bg-paper text-ink font-sans flex flex-col lg:flex-row">
+      {/* Persistent Left Sidebar for Authenticated Users (Hidden when printing) */}
+      {user.authenticated && desktopSidebarOpen && (
+        <aside className="no-print hidden lg:flex lg:w-64 lg:h-screen lg:sticky lg:top-0 bg-card border-r border-line flex-col p-4 shrink-0 overflow-hidden text-ink">
+          <WorkspaceSidebar
+            user={user}
+            activeTab="report"
+            onSelectTab={(tab) => router.push(`/dashboard?tab=${tab}`)}
+            latestAuditId={report.id}
+            articlesCount={articles.length}
+            onOpenUpgrade={() => {
+              setUpgradeReason("feature_locked");
+              setShowUpgradeModal(true);
+            }}
+            onSignOut={async () => {
+              await logoutWorkspaceUser();
+              router.push("/login");
+            }}
+            onClose={() => setDesktopSidebarOpen(false)}
+          />
+        </aside>
+      )}
+
+      {/* Mobile Sidebar Drawer */}
+      {user.authenticated && mobileSidebarOpen && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+          <div
+            onClick={() => setMobileSidebarOpen(false)}
+            className="fixed inset-0 bg-night/60 backdrop-blur-xs"
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-card border-r border-line p-4 flex flex-col overflow-hidden shadow-2xl text-ink">
+            <WorkspaceSidebar
+              user={user}
+              activeTab="report"
+              onSelectTab={(tab) => router.push(`/dashboard?tab=${tab}`)}
+              latestAuditId={report.id}
+              articlesCount={articles.length}
+              onOpenUpgrade={() => {
+                setUpgradeReason("feature_locked");
+                setShowUpgradeModal(true);
+              }}
+              onSignOut={async () => {
+                await logoutWorkspaceUser();
+                router.push("/login");
+              }}
+              isMobile
+              onClose={() => setMobileSidebarOpen(false)}
+            />
+          </aside>
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0 pb-20">
       {/* Single Sleek Top Action Bar (Hidden when printing to PDF) */}
       <header className="no-print bg-night text-[#f3f0e8] px-4 sm:px-6 border-b border-[#2a2a2c] sticky top-0 z-30">
         <div className="w-full max-w-[116rem] mx-auto h-14 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3 min-w-0">
+            {user.authenticated && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(true)}
+                  aria-label="Open Workspace Sidebar"
+                  className="lg:hidden px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#f3f0e8] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Menu className="w-3.5 h-3.5 text-accent" />
+                  <span>Sidebar</span>
+                </button>
+                {!desktopSidebarOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setDesktopSidebarOpen(true)}
+                    className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#f3f0e8] cursor-pointer"
+                  >
+                    <PanelLeftOpen className="w-3.5 h-3.5 text-accent" />
+                    <span>Sidebar</span>
+                  </button>
+                )}
+              </>
+            )}
             <Link
               href="/dashboard"
               className="text-[#c8c5bc] hover:text-[#f3f0e8] inline-flex items-center gap-1.5 font-medium transition shrink-0"
@@ -404,6 +542,23 @@ function ReportContent() {
                   role="menu"
                   className="absolute right-0 mt-2 w-48 rounded-2xl bg-card border border-line shadow-2xl p-1.5 text-ink z-50"
                 >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      if (!user.authenticated) {
+                        window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                        return;
+                      }
+                      setEmailFeedback(null);
+                      setEmailModalOpen(true);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Email Report</span>
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -1550,6 +1705,92 @@ export const metadata: Metadata = {
         lockedFeatureName={upgradeReason === "feature_locked" ? "White-Label PDF Branding" : undefined}
         targetPlan={upgradeReason === "feature_locked" ? "agency" : "pro"}
       />
+
+      {emailModalOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-night/75 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Email Audit Report"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-card border border-line p-6 shadow-2xl space-y-4 text-ink">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-accent" />
+                <h3 className="text-base font-bold font-display">
+                  Email Audit Report
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-stage text-mute hover:text-ink cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-mute leading-relaxed">
+              Send a branded summary of <strong>{report.domain}</strong> (
+              <strong>{report.overallScore}/100</strong>) with a direct report link via Seospace Resend.
+            </p>
+            <form onSubmit={handleSendReportEmail} className="space-y-3">
+              <div>
+                <label
+                  htmlFor="report-email-recipient"
+                  className="block text-[11px] font-mono uppercase text-mute mb-1"
+                >
+                  Recipient Email
+                </label>
+                <input
+                  id="report-email-recipient"
+                  type="email"
+                  required
+                  value={emailRecipient}
+                  onChange={(e) => setEmailRecipient(e.target.value)}
+                  placeholder="client@company.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-line bg-stage text-xs text-ink focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              {emailFeedback && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold ${
+                    emailFeedback.ok
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                      : "bg-rose-500/15 text-rose-600 border border-rose-500/30"
+                  }`}
+                >
+                  {emailFeedback.text}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-line bg-stage text-xs font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={emailSending}
+                  className="px-4 py-2 rounded-xl bg-accent text-[#141413] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                >
+                  {emailSending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5" />
+                  )}
+                  <span>{emailSending ? "Sending..." : "Send Email"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      </div>
     </div>
   );
 }

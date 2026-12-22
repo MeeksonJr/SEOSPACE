@@ -32,12 +32,16 @@ function CompareContent() {
   const [loading, setLoading] = useState(false);
   const [forceRefresh, setForceRefresh] = useState(false);
   const [user, setUser] = useState<WorkspaceUser>(() => getWorkspaceUser());
+  const [signedInBanner, setSignedInBanner] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>(
     "Loaded saved-first domain snapshots from Server Database"
   );
 
   useEffect(() => {
+    const u = getWorkspaceUser();
+    setUser(u);
+    if (u.authenticated) setSignedInBanner(true);
     syncFromServerDb().then(({ audits }) => {
       if (audits.length > 0) {
         const pMatch = audits.find(
@@ -168,6 +172,19 @@ function CompareContent() {
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
       <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-10">
+        {signedInBanner && (
+          <div className="rounded-2xl border border-accent/35 bg-accent/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-ink">
+              You are signed in — run and save competitor comparisons inside your workspace shell.
+            </span>
+            <Link
+              href="/dashboard?tab=compare"
+              className="px-3.5 py-1.5 rounded-xl bg-accent text-[#141413] font-bold hover:opacity-90 transition"
+            >
+              Open in Dashboard Workspace →
+            </Link>
+          </div>
+        )}
         {/* ====================================================================
             HEADER & INPUT STAGE
             ==================================================================== */}
@@ -232,7 +249,7 @@ function CompareContent() {
                   type="text"
                   value={primaryInput}
                   onChange={(e) => setPrimaryInput(e.target.value)}
-                  placeholder="https://voice-one.com/services/"
+                  placeholder="https://linear.app"
                   className="sp-input text-xs sm:text-sm font-medium"
                 />
               </div>

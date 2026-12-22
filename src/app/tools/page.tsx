@@ -1,23 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicNavbar, PublicFooter, usePublicTheme } from "@/components/ui/PublicChrome";
 import { DnsIntelligence } from "@/types/audit";
+import { isAuthenticatedWorkspace } from "@/lib/storage/workspace-store";
 
 export default function FreeSeoToolsPage() {
   const { isDark, toggleTheme } = usePublicTheme(false);
+  const [signedInBanner, setSignedInBanner] = useState(false);
   const [activeTool, setActiveTool] = useState<"llms" | "schema" | "robots" | "dns">("llms");
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    setSignedInBanner(isAuthenticatedWorkspace());
+  }, []);
+
   // Tool 1: /llms.txt Generator State
-  const [llmsBrand, setLlmsBrand] = useState("Voice One Answering Service");
-  const [llmsDomain, setLlmsDomain] = useState("https://voice-one.com");
+  const [llmsBrand, setLlmsBrand] = useState("Seospace AI");
+  const [llmsDomain, setLlmsDomain] = useState("https://seospace.pro");
   const [llmsSummary, setLlmsSummary] = useState(
-    "24/7 live virtual receptionist, bilingual telephone answering, and appointment scheduling for growing businesses."
+    "Technical SEO, Conversion Rate Optimization (CRO), Generative Engine Optimization (GEO), and live DNS security diagnostics."
   );
   const [llmsPages, setLlmsPages] = useState(
-    "/services/ | 24/7 Virtual Receptionist & Call Answering\n/pricing/ | Transparent Monthly Answering Plans\n/contact/ | Start Your 7-Day Free Trial"
+    "/ | Product Overview & Live Website Scanner\n/tools | Free AI Search & DNS Tools\n/docs | REST API & Webhook Documentation"
   );
 
   // Tool 2: JSON-LD Schema Studio State
@@ -38,29 +44,29 @@ export default function FreeSeoToolsPage() {
   const [allowPerplexityBot, setAllowPerplexityBot] = useState(true);
   const [allowGoogleExtended, setAllowGoogleExtended] = useState(true);
   const [blockCcBot, setBlockCcBot] = useState(true);
-  const [sitemapUrl, setSitemapUrl] = useState("https://voice-one.com/sitemap.xml");
+  const [sitemapUrl, setSitemapUrl] = useState("https://seospace.pro/sitemap.xml");
 
   // Tool 4: Live Cloudflare DoH DNS & SERP Simulator State
-  const [dnsDomainInput, setDnsDomainInput] = useState("voice-one.com");
+  const [dnsDomainInput, setDnsDomainInput] = useState("stripe.com");
   const [dnsLoading, setDnsLoading] = useState(false);
   const [dnsLatency, setDnsLatency] = useState<number | null>(72);
   const [dnsResult, setDnsResult] = useState<DnsIntelligence>({
-    aRecords: ["141.193.213.10", "141.193.213.11"],
-    ipv6Support: false,
-    mxRecords: ["10 smtpgw.voice-one.com."],
-    mailProvider: "Custom Mail Server",
+    aRecords: ["104.18.26.210", "104.18.27.210"],
+    ipv6Support: true,
+    mxRecords: ["10 aspmx.l.google.com."],
+    mailProvider: "Google Workspace",
     hasSpf: true,
-    spfRecord: "v=spf1 mx include:spf.protection.outlook.com ip4:66.35.17.83 ~all",
+    spfRecord: "v=spf1 include:_spf.google.com ~all",
     hasDmarc: true,
-    dmarcRecord: "v=DMARC1; p=quarantine;",
-    dmarcPolicy: "quarantine",
-    nameservers: ["lia.ns.cloudflare.com.", "max.ns.cloudflare.com."],
+    dmarcRecord: "v=DMARC1; p=reject;",
+    dmarcPolicy: "reject",
+    nameservers: ["ns1.cloudflare.com.", "ns2.cloudflare.com."],
   });
   const [serpTitle, setSerpTitle] = useState(
-    "24/7 Live Virtual Receptionist & Answering Service | Voice One"
+    "Seospace AI — Autonomous SEO, CRO & GEO Growth Engine"
   );
   const [serpDesc, setSerpDesc] = useState(
-    "Never miss a client call again. Voice One's 24/7 live virtual receptionists answer calls, qualify leads & book appointments onto your calendar."
+    "Automate technical SEO, CRO heuristics, AI Search (GEO) and Cloudflare DNS audits with instant white-label client PDF reports."
   );
 
   const generatedLlmsTxt = `# ${llmsBrand}
@@ -198,6 +204,19 @@ Sitemap: ${sitemapUrl}
       <PublicNavbar isDark={isDark} onToggleTheme={toggleTheme} />
 
       <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[116rem] mx-auto w-full space-y-10">
+        {signedInBanner && (
+          <div className="rounded-2xl border border-accent/35 bg-accent/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-ink">
+              You are signed in — access Schema, /llms.txt &amp; DNS Tools directly inside your dashboard workspace.
+            </span>
+            <Link
+              href="/dashboard?tab=tools"
+              className="px-3.5 py-1.5 rounded-xl bg-accent text-[#141413] font-bold hover:opacity-90 transition"
+            >
+              Open in Dashboard Workspace →
+            </Link>
+          </div>
+        )}
         {/* ====================================================================
             HEADER & TOOL TABS STAGE
             ==================================================================== */}
@@ -516,7 +535,7 @@ Sitemap: ${sitemapUrl}
                     type="text"
                     value={dnsDomainInput}
                     onChange={(e) => setDnsDomainInput(e.target.value)}
-                    placeholder="voice-one.com or stripe.com"
+                    placeholder="stripe.com or linear.app"
                     className="sp-input text-xs sm:text-sm font-medium"
                   />
                 </div>
