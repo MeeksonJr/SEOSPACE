@@ -11,7 +11,7 @@ html[data-sp-theme="light"] {
   --sp-card: #faf8f3;
   --sp-stage: #e4e0d5;
   --sp-ink: #141413;
-  --sp-mute: #6a665d;
+  --sp-mute: #58544c;
   --sp-line: #d3cec1;
   --sp-accent: #ff4d14;
   --sp-cobalt: #2a4bff;
@@ -73,6 +73,14 @@ html[data-sp-theme="dark"] {
   .sp-page ::selection {
     background: var(--sp-accent);
     color: #141413;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--sp-accent);
+    outline-offset: 2px;
   }
 }
 

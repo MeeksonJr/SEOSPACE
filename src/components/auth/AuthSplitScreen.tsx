@@ -39,6 +39,7 @@ export function AuthSplitScreen({
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
 
   useEffect(() => {
@@ -155,6 +156,11 @@ export function AuthSplitScreen({
 
     if (password.length < 8) {
       setAuthError("Password must be at least 8 characters long.");
+      return;
+    }
+
+    if (mode === "signup" && !acceptedTerms) {
+      setAuthError("Please accept the Terms of Service and Privacy Policy to create your account.");
       return;
     }
 
@@ -344,14 +350,23 @@ export function AuthSplitScreen({
               <form onSubmit={handleSubmit} className="space-y-4">
                 {mode === "signup" && (
                   <div>
-                    <label className="block text-xs font-semibold text-ink mb-1.5 font-mono">
+                    <label
+                      htmlFor="auth-full-name"
+                      className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                    >
                       Full Name
                     </label>
                     <div className="relative">
-                      <User className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <User
+                        aria-hidden="true"
+                        className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2"
+                      />
                       <input
+                        id="auth-full-name"
+                        name="name"
                         type="text"
                         required
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Alex Rivera"
@@ -362,14 +377,23 @@ export function AuthSplitScreen({
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-ink mb-1.5 font-mono">
+                  <label
+                    htmlFor="auth-email"
+                    className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                  >
                     Work Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail
+                      aria-hidden="true"
+                      className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2"
+                    />
                     <input
+                      id="auth-email"
+                      name="email"
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
@@ -381,7 +405,10 @@ export function AuthSplitScreen({
                 {mode !== "magic" && (
                   <div>
                     <div className="flex items-center justify-between text-xs mb-1.5">
-                      <label className="font-semibold text-ink font-mono">
+                      <label
+                        htmlFor="auth-password"
+                        className="font-semibold text-ink font-mono"
+                      >
                         Password (min. 8 characters)
                       </label>
                       <button
@@ -393,11 +420,19 @@ export function AuthSplitScreen({
                       </button>
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Lock
+                        aria-hidden="true"
+                        className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2"
+                      />
                       <input
+                        id="auth-password"
+                        name="password"
                         type="password"
                         required
                         minLength={8}
+                        autoComplete={
+                          mode === "signup" ? "new-password" : "current-password"
+                        }
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••••••"
@@ -405,6 +440,57 @@ export function AuthSplitScreen({
                       />
                     </div>
                   </div>
+                )}
+
+                {mode === "signup" ? (
+                  <label
+                    htmlFor="auth-consent"
+                    className="flex items-start gap-2.5 text-[11px] text-mute leading-relaxed cursor-pointer pt-1"
+                  >
+                    <input
+                      id="auth-consent"
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                      required
+                      className="mt-0.5 w-4 h-4 rounded border-line accent-[#ff4d14] shrink-0"
+                    />
+                    <span>
+                      I agree to the{" "}
+                      <Link
+                        href="/legal/terms"
+                        className="text-ink font-semibold underline hover:text-accent"
+                      >
+                        Terms of Service
+                      </Link>{" "}
+                      and{" "}
+                      <Link
+                        href="/legal/privacy"
+                        className="text-ink font-semibold underline hover:text-accent"
+                      >
+                        Privacy Policy
+                      </Link>
+                      . Your email and name are used solely to create your account, enforce plan quotas, and save your private audits.
+                    </span>
+                  </label>
+                ) : (
+                  <p className="text-[11px] text-mute leading-relaxed">
+                    By continuing, you acknowledge our{" "}
+                    <Link
+                      href="/legal/terms"
+                      className="text-ink underline hover:text-accent"
+                    >
+                      Terms
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/legal/privacy"
+                      className="text-ink underline hover:text-accent"
+                    >
+                      Privacy Policy
+                    </Link>
+                    . Your email is used strictly for authentication and session security.
+                  </p>
                 )}
 
                 <button
@@ -521,10 +607,12 @@ export function AuthSplitScreen({
 
             <div className="mt-6 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                {onboardingSlides.map((_, idx) => (
+                {onboardingSlides.map((slide, idx) => (
                   <button
                     key={idx}
                     type="button"
+                    aria-label={`Show slide ${idx + 1}: ${slide.badge}`}
+                    aria-current={slideIndex === idx ? "true" : undefined}
                     onClick={() => setSlideIndex(idx)}
                     className={`h-2 rounded-full transition-all cursor-pointer ${
                       slideIndex === idx

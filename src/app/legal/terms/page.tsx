@@ -13,10 +13,10 @@ const TERMS_SECTIONS = [
   { id: "whitelabel", title: "2. Commercial White-Label Agency License" },
   { id: "ai-ownership", title: "3. Ownership of AI SEO Articles & Reports" },
   { id: "acceptable-use", title: "4. Ethical URL Scanning & Acceptable Use" },
-  { id: "billing", title: "5. Subscriptions, Stripe Billing & 30-Day Guarantee" },
-  { id: "api-sla", title: "6. REST API Quotas & 99.98% Uptime SLA" },
+  { id: "billing", title: "5. Subscriptions, Stripe Billing & Refunds" },
+  { id: "api-sla", title: "6. API Quotas & Service Availability" },
   { id: "liability", title: "7. Disclaimers & Limitation of Liability" },
-  { id: "governing-law", title: "8. Governing Law & Dispute Resolution" },
+  { id: "governing-law", title: "8. Governing Law & Contact" },
 ];
 
 export default function TermsOfServicePage() {
@@ -92,10 +92,10 @@ export default function TermsOfServicePage() {
               </div>
               <h1 className="sp-display text-[clamp(2.4rem,6vw,4.5rem)] text-ink leading-tight">
                 Terms of Service<span className="text-accent">.</span> <br />
-                <span className="text-mute font-normal">Agency licensing &amp; 99.98% SLA.</span>
+                <span className="text-mute font-normal">Fair licensing &amp; transparent billing.</span>
               </h1>
               <p className="text-xs sm:text-sm text-mute mt-3 max-w-2xl leading-relaxed">
-                Last Updated: October 21, 2026 • Governing Starter, Professional Growth ($19/mo), and Agency White-Label ($49/mo) plans on Seospace AI.
+                Last Updated: December 22, 2026 • Governing Starter ($0/mo), Professional ($19/mo), and Agency White-Label ($49/mo) plans on Seospace AI.
               </p>
             </div>
 
@@ -131,8 +131,8 @@ export default function TermsOfServicePage() {
                 desc: "Cancel anytime in 1 click. First-time subscribers receive an unconditional 30-day money-back guarantee.",
               },
               {
-                title: "99.98% Uptime SLA",
-                desc: "Backed by globally distributed edge runtimes, saved-first caching, and live DNS failover.",
+                title: "Available Worldwide",
+                desc: "Hosted on serverless edge infrastructure with best-effort availability and monthly quota resets.",
               },
             ].map((card, i) => (
               <div key={i} className="p-4 rounded-2xl border border-line bg-card space-y-1">
@@ -204,7 +204,7 @@ export default function TermsOfServicePage() {
             <section id="acceptance" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
               <h2 className="text-xl font-extrabold text-ink tracking-tight">1. Acceptance of Terms &amp; Scope</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                By creating a workspace, running a live or cached URL diagnostic, generating AI SEO content, or embedding the Seospace Lead-Capture Widget, you (&ldquo;Customer&rdquo;, &ldquo;Agency&rdquo;, or &ldquo;User&rdquo;) agree to be bound by these Terms of Service (&ldquo;Agreement&rdquo;) with Seospace AI Inc. If you are entering into this Agreement on behalf of a digital agency or corporate entity, you represent that you have authority to bind that entity.
+                By creating a workspace, running a URL audit, generating AI SEO content, or embedding the Seospace Lead-Capture Widget, you (&ldquo;Customer&rdquo;, &ldquo;Agency&rdquo;, or &ldquo;User&rdquo;) agree to these Terms of Service with Seospace AI. If you use the service on behalf of a company or agency, you represent that you have authority to bind that entity.
               </p>
             </section>
 
@@ -273,14 +273,14 @@ export default function TermsOfServicePage() {
                       <td className="py-3 px-4 text-mute">Standard Seospace Watermark</td>
                     </tr>
                     <tr className="hover:bg-stage/50 transition">
-                      <td className="py-3 px-4 font-bold text-cobalt">Professional Growth</td>
-                      <td className="py-3 px-4 text-ink font-bold">$19/mo ($15/mo Annual)</td>
-                      <td className="py-3 px-4 text-mute">50 Live Audits + Unlimited Saved Cache</td>
+                      <td className="py-3 px-4 font-bold text-cobalt">Professional</td>
+                      <td className="py-3 px-4 text-ink font-bold">$19/mo ($15/mo Annual — $180/yr)</td>
+                      <td className="py-3 px-4 text-mute">100 Deep Website Audits / mo</td>
                       <td className="py-3 px-4 text-emerald-500 font-bold">Clean PDF Export Included</td>
                     </tr>
                     <tr className="hover:bg-stage/50 transition">
                       <td className="py-3 px-4 font-bold text-accent">Agency White-Label</td>
-                      <td className="py-3 px-4 text-ink font-bold">$49/mo ($39/mo Annual)</td>
+                      <td className="py-3 px-4 text-ink font-bold">$49/mo ($39/mo Annual — $468/yr)</td>
                       <td className="py-3 px-4 text-mute">Unlimited Audits, AI Studio &amp; REST API</td>
                       <td className="py-3 px-4 text-emerald-500 font-bold">Full Custom Logo, Colors &amp; Lead Widget</td>
                     </tr>
@@ -288,15 +288,15 @@ export default function TermsOfServicePage() {
                 </table>
               </div>
               <p className="text-xs text-mute leading-relaxed">
-                All paid plans are backed by our <strong>30-Day Money-Back Guarantee</strong>. If Seospace AI does not measurably accelerate your SEO workflow or agency sales within your first 30 days, contact <a href="mailto:billing@seospace.pro" className="text-accent underline">billing@seospace.pro</a> for a full refund.
+                Subscriptions renew automatically through Stripe until canceled. First-time subscribers may request a refund within 30 days by contacting <a href="mailto:billing@seospace.pro" className="text-accent underline">billing@seospace.pro</a>.
               </p>
             </section>
 
             {/* Section 6 */}
             <section id="api-sla" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">6. REST API Quotas &amp; 99.98% Uptime SLA</h2>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">6. API Quotas &amp; Service Availability</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                Seospace AI maintains a 99.98% monthly uptime Service Level Agreement across our web workspace and headless REST API endpoints. Cached database lookups (<code className="font-mono text-accent">forceRefresh: false</code>) do not count against external RapidAPI rate limits and resolve in under 15ms.
+                Seospace AI is provided on a best-effort commercial availability basis using serverless edge hosting. Plan quotas reset monthly, and we may rate-limit automated requests to protect service stability and third-party upstream APIs (such as Cloudflare DNS, Internet Archive, and Google Gemini).
               </p>
             </section>
 

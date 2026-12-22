@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Lock, Sparkles, X, Check, ArrowRight, Zap, ShieldCheck, Loader2 } from "lucide-react";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
 import { startStripeCheckout } from "@/lib/stripe/checkout-client";
@@ -28,6 +28,15 @@ export function PlanUpgradeModal({
 }: PlanUpgradeModalProps) {
   const [loadingPlan, setLoadingPlan] = useState<"pro" | "agency" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

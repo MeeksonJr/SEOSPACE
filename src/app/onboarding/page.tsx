@@ -240,12 +240,19 @@ export default function OnboardingPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-ink mb-1.5 font-mono">
+                    <label
+                      htmlFor="onboarding-company"
+                      className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                    >
                       Company / Workspace Name
                     </label>
                     <div className="relative">
-                      <Building2 className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Building2
+                        aria-hidden="true"
+                        className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2"
+                      />
                       <input
+                        id="onboarding-company"
                         type="text"
                         required
                         value={companyName}
@@ -257,12 +264,19 @@ export default function OnboardingPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-ink mb-1.5 font-mono">
+                    <label
+                      htmlFor="onboarding-domain"
+                      className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                    >
                       Primary Website Domain *
                     </label>
                     <div className="relative">
-                      <Globe className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Globe
+                        aria-hidden="true"
+                        className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2"
+                      />
                       <input
+                        id="onboarding-domain"
                         type="text"
                         required
                         value={primaryDomain}
@@ -273,6 +287,14 @@ export default function OnboardingPage() {
                     </div>
                   </div>
                 </div>
+
+                <p className="text-[11px] text-mute leading-relaxed">
+                  We use your workspace name and domain only to label your private account and run your initial public website scan. See our{" "}
+                  <Link href="/legal/privacy" className="text-ink underline hover:text-accent">
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
 
                 <div className="flex justify-end pt-2">
                   <button
@@ -376,10 +398,14 @@ export default function OnboardingPage() {
                 </div>
 
                 <div className="p-5 rounded-2xl bg-stage border border-line space-y-3">
-                  <label className="block text-xs font-mono uppercase font-bold text-ink">
+                  <label
+                    htmlFor="onboarding-eval-code"
+                    className="block text-xs font-mono uppercase font-bold text-ink"
+                  >
                     Evaluation / Promo Code (Optional)
                   </label>
                   <input
+                    id="onboarding-eval-code"
                     type="text"
                     value={evalCode}
                     onChange={(e) => setEvalCode(e.target.value.toUpperCase())}

@@ -9,53 +9,59 @@ import {
 } from "@/components/ui/PublicChrome";
 
 const PRIVACY_SECTIONS = [
-  { id: "overview", title: "1. Executive Privacy Summary" },
-  { id: "collection", title: "2. Information & Telemetry We Collect" },
-  { id: "scanner", title: "3. URL Scanner, RapidAPI & Cloudflare DNS Data" },
-  { id: "ai-policy", title: "4. Seospace Neural Engine v4.2 Zero-Training Policy" },
-  { id: "subprocessors", title: "5. Authorized Subprocessors & Infrastructure" },
-  { id: "retention", title: "6. Saved-First Database Retention & Deletion" },
-  { id: "gdpr-ccpa", title: "7. GDPR, UK-GDPR & CCPA Data Subject Rights" },
-  { id: "cookies", title: "8. Cookies, LocalStorage & Session Tokens" },
-  { id: "contact", title: "9. Data Protection Officer (DPO) & Contact" },
+  { id: "overview", title: "1. Privacy Summary" },
+  { id: "collection", title: "2. Information We Collect" },
+  { id: "scanner", title: "3. URL Scanner, Wayback & DNS Lookups" },
+  { id: "ai-policy", title: "4. AI Content Processing & BYOK Keys" },
+  { id: "subprocessors", title: "5. Service Providers & Subprocessors" },
+  { id: "retention", title: "6. Data Storage, Isolation & Deletion" },
+  { id: "gdpr-ccpa", title: "7. GDPR, UK-GDPR & CCPA Rights" },
+  { id: "cookies", title: "8. Cookie, LocalStorage & Analytics Notice" },
+  { id: "contact", title: "9. Contact & Privacy Requests" },
 ];
 
 const SUBPROCESSORS = [
   {
-    name: "Supabase (PostgreSQL + RLS)",
-    purpose: "Encrypted relational storage for saved URL audits, AI articles & multi-tenant workspaces",
-    location: "United States (AWS us-east-1)",
-    compliance: "SOC2 Type II, HIPAA & GDPR DPA",
+    name: "Supabase (PostgreSQL + Auth)",
+    purpose: "Account authentication (including Google OAuth), encrypted database storage for audits, articles, leads & user metadata",
+    location: "United States",
+    compliance: "Provider SOC2 Type II",
   },
   {
     name: "Stripe, Inc.",
-    purpose: "Subscription billing, checkout sessions, customer portal & invoice processing",
-    location: "United States / Global Edge",
-    compliance: "PCI-DSS Level 1 Certified",
+    purpose: "Subscription billing, checkout sessions, invoices & payment webhook processing",
+    location: "United States / Global",
+    compliance: "PCI-DSS Level 1",
   },
   {
-    name: "Vercel Inc.",
-    purpose: "Edge serverless application hosting, TLS termination & global CDN delivery",
-    location: "Global Edge Network (US Primary)",
-    compliance: "SOC2 Type II & ISO 27001",
+    name: "Vercel Inc. (Hosting & Analytics)",
+    purpose: "Serverless app hosting, TLS encryption, CDN delivery & cookieless Web Analytics",
+    location: "Global Edge Network",
+    compliance: "Provider SOC2 Type II",
   },
   {
-    name: "RapidAPI (url-to-metadata)",
-    purpose: "On-demand extraction of public webpage OpenGraph, title & meta tags during URL scans",
-    location: "United States",
-    compliance: "TLS 1.3 Encrypted Transit",
+    name: "Google Cloud (OAuth 2.0)",
+    purpose: "Optional Sign in with Google authentication (receives email, name & profile ID)",
+    location: "Global",
+    compliance: "OAuth 2.0 / TLS",
+  },
+  {
+    name: "Google Gemini API",
+    purpose: "AI SEO article drafting, CRO rewrites, and optional user-supplied BYOK key verification",
+    location: "United States / Global",
+    compliance: "API Transit Encryption",
   },
   {
     name: "Cloudflare 1.1.1.1 DoH",
-    purpose: "Public DNS-over-HTTPS resolution for A, AAAA, MX, SPF & DMARC verification",
+    purpose: "Public DNS-over-HTTPS queries for A, AAAA, MX, SPF & DMARC checks",
     location: "Global Anycast Network",
-    compliance: "SOC2 Type II & ISO 27001",
+    compliance: "Public DNS Protocol",
   },
   {
-    name: "Seospace Neural Engine v4.2",
-    purpose: "Zero-retention inference for SEO copywriting diffs, keyword clustering & article generation",
+    name: "Internet Archive Wayback Machine CDX",
+    purpose: "Public historical domain snapshot lookups for domain longevity checks",
     location: "United States",
-    compliance: "Zero Model Training on Customer Data",
+    compliance: "Public Read-Only API",
   },
 ];
 
@@ -141,7 +147,7 @@ export default function PrivacyPolicyPage() {
                 <span className="text-mute font-normal">GDPR, UK-GDPR &amp; CCPA compliant.</span>
               </h1>
               <p className="text-xs sm:text-sm text-mute mt-3 max-w-2xl leading-relaxed">
-                Effective Date: October 21, 2026 • Applies to all Seospace AI workspaces, public SEO &amp; DNS tools, API endpoints, and embeddable agency widgets.
+                Effective Date: December 22, 2026 • Applies to all Seospace AI workspaces, public SEO &amp; DNS tools, API endpoints, and embeddable agency widgets.
               </p>
             </div>
 
@@ -163,20 +169,20 @@ export default function PrivacyPolicyPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-line">
             {[
               {
-                title: "Zero Model Training",
-                desc: "Seospace Neural Engine v4.2 never trains foundation models on private drafts, client URLs, or captured leads.",
+                title: "No Ad Tracking Pixels",
+                desc: "No Google Ads, Meta Pixel, or cross-site tracking cookies. Only essential session cookies and cookieless Vercel Analytics.",
               },
               {
-                title: "Tenant RLS Isolation",
-                desc: "Every workspace, white-label config, and lead list is isolated via PostgreSQL Row-Level Security policies.",
+                title: "Per-User Data Isolation",
+                desc: "Every account's saved audits, articles, leads, and white-label settings are scoped strictly to that authenticated user.",
               },
               {
                 title: "Public DOM Telemetry Only",
-                desc: "Our scanner only inspects publicly reachable HTTP headers, HTML metadata, and public DNS records.",
+                desc: "Our scanner only inspects publicly reachable HTTP headers, HTML metadata, Wayback snapshots, and public DNS records.",
               },
               {
-                title: "1-Click Data Erasure",
-                desc: "Export your saved audits and leads as JSON/CSV or request complete workspace deletion anytime.",
+                title: "Data Export & Deletion",
+                desc: "Export your saved audits and leads as JSON/CSV or email us for workspace deletion anytime.",
               },
             ].map((card, i) => (
               <div key={i} className="p-4 rounded-2xl border border-line bg-card space-y-1">
@@ -246,12 +252,12 @@ export default function PrivacyPolicyPage() {
           <div className="lg:col-span-8 space-y-8">
             {/* Section 1 */}
             <section id="overview" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">1. Executive Privacy Summary</h2>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">1. Privacy Summary</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                Seospace AI Inc. (&ldquo;Seospace AI&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) provides an autonomous Technical SEO, Conversion Rate Optimization (CRO), Generative Engine Optimization (GEO), WCAG 2.2 accessibility, and live DNS security auditing platform for digital agencies, SaaS founders, and marketing teams. This Privacy Policy &amp; Data Processing Agreement (DPA) explains how we collect, process, store, and protect information across <code className="font-mono text-accent">https://seospace.pro</code> and all associated APIs.
+                Seospace AI (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) provides technical SEO, Conversion Rate Optimization (CRO), Generative Engine Optimization (GEO), accessibility, and live DNS auditing tools at <code className="font-mono text-accent">https://seospace.pro</code>. This Privacy Policy and Cookie Notice accurately describes what data our application collects, which third-party services process it, and how we isolate user workspaces.
               </p>
               <div className="p-4 rounded-2xl border border-accent/20 bg-accent/5 text-xs text-ink leading-relaxed">
-                <strong className="text-accent">Core Commitment:</strong> We never sell, rent, or broker personal data, audited client domain lists, white-label PDF reports, or leads captured through embeddable agency widgets to any third-party data broker or advertiser.
+                <strong className="text-accent">Core Commitment:</strong> We never sell, rent, or broker personal data, audited client domain lists, white-label PDF reports, or leads captured through embeddable agency widgets to data brokers or advertisers.
               </div>
             </section>
 
@@ -291,15 +297,15 @@ export default function PrivacyPolicyPage() {
 
             {/* Section 3 */}
             <section id="scanner" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">3. URL Scanner, RapidAPI &amp; Cloudflare DNS Data</h2>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">3. URL Scanner, Wayback &amp; DNS Lookups</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
                 When you initiate a website audit on the homepage, dashboard, or via <code className="font-mono text-accent">POST /api/audit</code>:
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="p-4 rounded-2xl border border-line bg-stage space-y-1.5">
-                  <div className="font-bold text-ink">RapidAPI &amp; Direct HTML Inspection</div>
+                  <div className="font-bold text-ink">Direct Public HTML &amp; Wayback Inspection</div>
                   <p className="text-mute leading-relaxed">
-                    Our scanner fetches publicly accessible HTML headers, title, meta, OpenGraph tags, heading tags (H1–H3), and public crawler files (/robots.txt, /sitemap.xml, /llms.txt). We do not scrape behind authentication walls.
+                    Our scanner fetches publicly accessible HTML headers, title, meta, OpenGraph tags, heading tags (H1–H3), public crawler files (/robots.txt, /sitemap.xml, /llms.txt), and historical snapshot metadata from the Internet Archive Wayback Machine CDX API. We do not scrape behind login walls.
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl border border-line bg-stage space-y-1.5">
@@ -313,10 +319,10 @@ export default function PrivacyPolicyPage() {
 
             {/* Section 4 */}
             <section id="ai-policy" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <div className="sp-eyebrow text-accent">Enterprise AI Privacy Guarantee</div>
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">4. Seospace Neural Engine v4.2 Zero-Training Policy</h2>
+              <div className="sp-eyebrow text-accent">AI Processing Disclosure</div>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">4. AI Content Processing &amp; BYOK Keys</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                All automated SEO copywriting recommendations, before/after tag rewrites, keyword intent discovery, and long-form articles are generated by the <strong>Seospace Neural Engine v4.2</strong>. Prompts and workspace content are processed via stateless API calls with zero data retention by model providers and are <strong>never used to train or fine-tune foundation models</strong>. You retain 100% commercial ownership and copyright over all articles and reports generated in your workspace.
+                Automated SEO content drafts, meta tag rewrites, and optimization suggestions are generated via the <strong>Google Gemini API</strong> (server-side API calls). If you optionally supply your own Gemini API key (BYOK), it is stored only in your browser&apos;s scoped localStorage and sent exclusively to verify or run your requested generations. You retain ownership of the content you create in your workspace.
               </p>
             </section>
 
@@ -397,23 +403,43 @@ export default function PrivacyPolicyPage() {
 
             {/* Section 8 */}
             <section id="cookies" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">8. Cookies, LocalStorage &amp; Session Tokens</h2>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">8. Cookie, LocalStorage &amp; Analytics Notice</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                Seospace AI uses strictly necessary browser storage keys (<code className="font-mono text-accent">seospace_theme_mode</code> for Light/Dark theme persistence, <code className="font-mono text-accent">seospace_auth_session_v1</code> for workspace authentication, and <code className="font-mono text-accent">seospace_saved_audits_v2</code> for instant client-side cache hydration). We do not load third-party ad tracking pixels.
+                Seospace AI uses only <strong>strictly necessary</strong> HTTP-only cookies and browser storage — no advertising pixels or cross-site tracking cookies are loaded:
+              </p>
+              <ul className="space-y-2 text-xs text-mute list-disc pl-5">
+                <li>
+                  <strong className="text-ink">Session &amp; Quota Cookies (HTTP-only, HMAC-signed):</strong>{" "}
+                  <code className="font-mono text-accent">sp_session</code> (authenticated user session),{" "}
+                  <code className="font-mono text-accent">sp_admin</code> (admin operations portal session), and{" "}
+                  <code className="font-mono text-accent">sp_anon</code> (enforces the single free homepage preview scan).
+                </li>
+                <li>
+                  <strong className="text-ink">Browser LocalStorage (per-user namespaced):</strong>{" "}
+                  <code className="font-mono text-accent">seospace_theme_mode</code> (light/dark preference),{" "}
+                  <code className="font-mono text-accent">seospace_auth_user_v3</code> (active client session metadata),{" "}
+                  <code className="font-mono text-accent">seospace_tour_completed_v1_*</code> (guided tour dismissal), and user-scoped workspace cache keys (<code className="font-mono text-accent">u_&lt;userId&gt;::seospace_*_v4</code>).
+                </li>
+                <li>
+                  <strong className="text-ink">Cookieless Analytics:</strong> We use <strong>Vercel Web Analytics</strong> to measure aggregate page views and performance without setting tracking cookies or fingerprinting individuals.
+                </li>
+              </ul>
+              <p className="text-xs text-mute leading-relaxed">
+                Because only strictly necessary functional cookies and cookieless aggregate analytics are used, a blocking cookie consent banner is not required today. If non-essential analytics or advertising scripts are added in the future, opt-in consent will be requested before they load.
               </p>
             </section>
 
             {/* Section 9 */}
             <section id="contact" className="scroll-mt-28 p-6 sm:p-8 rounded-3xl border border-line bg-card sp-card-shadow space-y-4">
-              <h2 className="text-xl font-extrabold text-ink tracking-tight">9. Data Protection Officer (DPO) &amp; Contact</h2>
+              <h2 className="text-xl font-extrabold text-ink tracking-tight">9. Contact &amp; Privacy Requests</h2>
               <p className="text-xs sm:text-sm text-mute leading-relaxed">
-                For privacy inquiries, custom Enterprise Data Processing Agreements (DPAs), SOC2 questionnaires, or GDPR/CCPA erasure requests, contact our Data Protection &amp; Trust office:
+                For privacy questions, data export requests, or account/GDPR/CCPA deletion requests, contact us below:
               </p>
               <div className="p-4 rounded-2xl border border-line bg-stage flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
                 <div>
-                  <div className="font-bold text-ink">Seospace AI — Privacy &amp; Trust Office</div>
+                  <div className="font-bold text-ink">Seospace AI — Privacy Support</div>
                   <div className="text-mute mt-0.5">
-                    Email: <a href="mailto:privacy@seospace.pro" className="text-accent font-semibold hover:underline">privacy@seospace.pro</a> • SLA: &lt; 24 Business Hours
+                    Email: <a href="mailto:privacy@seospace.pro" className="text-accent font-semibold hover:underline">privacy@seospace.pro</a>
                   </div>
                 </div>
                 <a

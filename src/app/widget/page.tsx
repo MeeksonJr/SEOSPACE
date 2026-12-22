@@ -28,6 +28,7 @@ function WidgetFormContent() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
+  const [consentChecked, setConsentChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copiedIframe, setCopiedIframe] = useState(false);
 
@@ -45,7 +46,7 @@ function WidgetFormContent() {
 
   async function handleWidgetSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!websiteUrl.trim()) return;
+    if (!websiteUrl.trim() || !consentChecked) return;
     setLoading(true);
 
     try {
@@ -147,12 +148,18 @@ function WidgetFormContent() {
               <form onSubmit={handleWidgetSubmit} className="space-y-4 pt-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-mute mb-1.5">
+                    <label
+                      htmlFor="widget-name"
+                      className="block text-[11px] font-mono uppercase text-mute mb-1.5"
+                    >
                       Your Name
                     </label>
                     <input
+                      id="widget-name"
+                      name="name"
                       type="text"
                       required
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Alex Morgan"
@@ -160,12 +167,18 @@ function WidgetFormContent() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-mute mb-1.5">
+                    <label
+                      htmlFor="widget-email"
+                      className="block text-[11px] font-mono uppercase text-mute mb-1.5"
+                    >
                       Work Email
                     </label>
                     <input
+                      id="widget-email"
+                      name="email"
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="alex@company.com"
@@ -175,10 +188,15 @@ function WidgetFormContent() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-mute mb-1.5">
+                  <label
+                    htmlFor="widget-url"
+                    className="block text-[11px] font-mono uppercase text-mute mb-1.5"
+                  >
                     Website URL to Audit
                   </label>
                   <input
+                    id="widget-url"
+                    name="websiteUrl"
                     type="url"
                     required
                     value={websiteUrl}
@@ -188,15 +206,40 @@ function WidgetFormContent() {
                   />
                 </div>
 
+                <label
+                  htmlFor="widget-consent"
+                  className="flex items-start gap-2.5 text-[11px] text-mute leading-relaxed cursor-pointer"
+                >
+                  <input
+                    id="widget-consent"
+                    type="checkbox"
+                    required
+                    checked={consentChecked}
+                    onChange={(e) => setConsentChecked(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-line accent-[#ff4d14] shrink-0"
+                  />
+                  <span>
+                    I consent to my name, work email, and website URL being saved by{" "}
+                    <strong className="text-ink">{agencyName}</strong> to generate this audit report and follow up about my results. See our{" "}
+                    <Link
+                      href="/legal/privacy"
+                      className="text-ink underline hover:text-accent font-semibold"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
+
                 <button
                   type="submit"
                   disabled={loading}
                   style={{ backgroundColor: primaryColor }}
-                  className="w-full py-4 px-6 rounded-2xl text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-95 shadow-md disabled:opacity-50"
+                  className="w-full py-4 px-6 rounded-2xl text-[#141413] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-95 shadow-md disabled:opacity-50"
                 >
                   {loading ? (
                     <>
-                      <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      <span className="w-3.5 h-3.5 rounded-full border-2 border-[#141413]/30 border-t-[#141413] animate-spin" />
                       <span>Running 35-Point Diagnostic Audit...</span>
                     </>
                   ) : (

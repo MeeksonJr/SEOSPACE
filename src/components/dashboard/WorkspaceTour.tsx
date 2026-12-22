@@ -135,6 +135,24 @@ export function WorkspaceTour({
     }
   }, [isOpen, stepIndex, onNavigateTab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(getTourStorageKey(userId), "done");
+          } catch {
+            // ignore
+          }
+        }
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, userId, onClose]);
+
   if (!isOpen) return null;
 
   const step = TOUR_STEPS[stepIndex];
