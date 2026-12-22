@@ -314,3 +314,108 @@ export async function sendPasswordResetEmail(params: {
     relatedSlug: params.to,
   });
 }
+
+export async function sendWeeklyDigestEmail(params: {
+  to: string;
+  domain: string;
+  agencyName?: string;
+  primaryColor?: string;
+  latestScore: number;
+  previousScore?: number | null;
+  letterGrade: string;
+  tasksDone: number;
+  tasksOpen: number;
+  portalUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
+  const safeDomain = escapeHtml(params.domain);
+  const safeUrl = escapeHtml(params.portalUrl);
+  const btnColor = escapeHtml(params.primaryColor || "#ff4d14");
+  const delta =
+    typeof params.previousScore === "number"
+      ? params.latestScore - params.previousScore
+      : null;
+  const deltaBadge =
+    delta === null
+      ? ""
+      : delta >= 0
+      ? `<span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;">+${delta} pts</span>`
+      : `<span style="display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;">${delta} pts</span>`;
+
+  const html = wrapEmailLayout(
+    `SEO Performance Digest: ${params.domain}`,
+    `<h1 style="margin:0 0 10px;font-size:22px;color:#141413;">Performance Digest for ${safeDomain}</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       Prepared by <strong>${senderLabel}</strong>. Here is your latest website health snapshot and remediation progress:
+     </p>
+     <div style="background:#e4e0d5;border:1px solid #d3cec1;border-radius:16px;padding:18px;text-align:center;margin:16px 0;">
+       <div style="font-size:36px;font-weight:800;color:#141413;">${Number(params.latestScore)}/100 ${deltaBadge}</div>
+       <div style="font-size:12px;font-family:monospace;color:#58544c;margin-top:4px;">Grade ${escapeHtml(params.letterGrade)}</div>
+     </div>
+     <div style="display:flex;gap:12px;margin:16px 0;font-size:13px;">
+       <div style="flex:1;background:#f3f0e8;border:1px solid #d3cec1;border-radius:12px;padding:12px;">
+         <div style="font-size:11px;font-family:monospace;color:#58544c;">TASKS COMPLETED</div>
+         <div style="font-size:20px;font-weight:800;color:#166534;margin-top:2px;">${Number(params.tasksDone)}</div>
+       </div>
+       <div style="flex:1;background:#f3f0e8;border:1px solid #d3cec1;border-radius:12px;padding:12px;">
+         <div style="font-size:11px;font-family:monospace;color:#58544c;">OPEN ITEMS</div>
+         <div style="font-size:20px;font-weight:800;color:#141413;margin-top:2px;">${Number(params.tasksOpen)}</div>
+       </div>
+     </div>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:${btnColor};color:#ffffff;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Open Client Portal →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `${senderLabel}: ${params.domain} Digest — ${params.latestScore}/100 (${params.letterGrade})`,
+    html,
+    ownerId: params.ownerId,
+    templateType: "weekly_digest",
+    relatedSlug: params.domain,
+  });
+}
+
+export async function sendRegressionAlertEmail(params: {
+  to: string;
+  domain: string;
+  agencyName?: string;
+  previousScore: number;
+  newScore: number;
+  dropAmount: number;
+  reportUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
+  const safeDomain = escapeHtml(params.domain);
+  const safeUrl = escapeHtml(params.reportUrl);
+
+  const html = wrapEmailLayout(
+    `Score Drop Alert: ${params.domain}`,
+    `<div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:14px;padding:14px 18px;margin-bottom:16px;color:#991b1b;font-size:13px;font-weight:700;">
+       ⚠️ Score Regression Detected (-${Number(params.dropAmount)} pts)
+     </div>
+     <h1 style="margin:0 0 10px;font-size:22px;color:#141413;">${safeDomain} dropped from ${Number(params.previousScore)} to ${Number(params.newScore)}/100</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       ${senderLabel} detected a technical SEO, CRO, GEO, or DNS score drop exceeding your configured alert threshold.
+     </p>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#dc2626;color:#ffffff;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Inspect Failing Checks →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `⚠️ Score Drop Alert: ${params.domain} fell -${params.dropAmount} pts (${params.newScore}/100)`,
+    html,
+    ownerId: params.ownerId,
+    templateType: "regression_alert",
+    relatedSlug: params.domain,
+  });
+}

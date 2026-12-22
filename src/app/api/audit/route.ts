@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/session";
 import { SAMPLE_AUDITS } from "@/lib/sample-audits";
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
+import { sendRegressionAlertEmail } from "@/lib/email/resend";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -116,9 +117,52 @@ export async function POST(req: NextRequest) {
     const savedReport = saveAuditToServerDb(reportToSave);
     await upsertAuditToSupabase(savedReport, quota.session?.sub);
 
-    // Non-blocking historical snapshot for progression timeline
+    // Non-blocking historical snapshot + score regression alert check
     const supabaseAdmin = getServerSupabaseAdmin();
     if (supabaseAdmin) {
+      if (quota.session?.sub) {
+        const ownerId = quota.session.sub;
+        void (async () => {
+          try {
+            const [{ data: prevSnap }, { data: schedules }] = await Promise.all([
+              supabaseAdmin
+                .from("audit_snapshots")
+                .select("overall_score")
+                .eq("owner_id", ownerId)
+                .ilike("domain", savedReport.domain)
+                .order("created_at", { ascending: false })
+                .limit(1),
+              supabaseAdmin
+                .from("digest_schedules")
+                .select("recipient_email, alert_drop_threshold")
+                .eq("owner_id", ownerId)
+                .eq("enabled", true)
+                .ilike("domain", savedReport.domain),
+            ]);
+
+            const previousScore = prevSnap?.[0]?.overall_score;
+            if (typeof previousScore === "number" && schedules && schedules.length > 0) {
+              const dropAmount = previousScore - savedReport.overallScore;
+              for (const sched of schedules) {
+                if (dropAmount >= (sched.alert_drop_threshold || 5)) {
+                  await sendRegressionAlertEmail({
+                    to: sched.recipient_email,
+                    domain: savedReport.domain,
+                    previousScore,
+                    newScore: savedReport.overallScore,
+                    dropAmount,
+                    reportUrl: `${req.nextUrl.origin}/report/${encodeURIComponent(savedReport.id)}`,
+                    ownerId,
+                  });
+                }
+              }
+            }
+          } catch {
+            // non-blocking
+          }
+        })();
+      }
+
       void supabaseAdmin
         .from("audit_snapshots")
         .insert({
