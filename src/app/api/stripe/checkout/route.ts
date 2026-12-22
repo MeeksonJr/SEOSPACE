@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       req.headers.get("origin") ||
       "https://seospace.pro";
 
-    if (stripeSecret && stripeSecret.startsWith("sk_")) {
+    if (stripeSecret && (stripeSecret.startsWith("sk_") || stripeSecret.startsWith("rk_"))) {
       const stripe = new Stripe(stripeSecret);
       const checkoutSession = await stripe.checkout.sessions.create({
         mode: "subscription",
