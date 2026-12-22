@@ -1087,7 +1087,16 @@ function DashboardContent() {
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                <strong>Action Required:</strong> Your email (<strong>{user.email}</strong>) has not been verified yet. Please confirm your email to activate full white-label report sharing.
+                {user.trialEndsAt && new Date(user.trialEndsAt).getTime() > Date.now() ? (
+                  <>
+                    <strong>Trial Bypass Active:</strong> Your Flippa evaluation trial lets you access the workspace without email confirmation until{" "}
+                    <strong>{new Date(user.trialEndsAt).toLocaleDateString()}</strong>.
+                  </>
+                ) : (
+                  <>
+                    <strong>Action Required:</strong> Your email (<strong>{user.email}</strong>) has not been verified yet. Please confirm your email to activate full white-label report sharing.
+                  </>
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -2629,6 +2638,39 @@ function DashboardContent() {
                     }
                     className="w-full px-4 py-2.5 rounded-xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-ink mb-2">
+                    Agency Portal Slug
+                  </label>
+                  <input
+                    type="text"
+                    value={whiteLabel.agencySlug || ""}
+                    placeholder={(whiteLabel.agencyName || "agency")
+                      .toLowerCase()
+                      .replace(/[^a-z0-9-]+/g, "-")
+                      .replace(/^-+|-+$/g, "")}
+                    onChange={(e) =>
+                      setWhiteLabel({
+                        ...whiteLabel,
+                        agencySlug: e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9-]+/g, "-"),
+                      })
+                    }
+                    className="w-full px-4 py-2.5 rounded-xl border border-line bg-stage text-ink font-mono text-sm focus:outline-none focus:border-accent"
+                  />
+                  <div className="mt-1 text-[10px] font-mono text-mute truncate">
+                    Portal URL: https://seospace.pro/p/
+                    {whiteLabel.agencySlug ||
+                      (whiteLabel.agencyName || "agency")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]+/g, "-")
+                        .replace(/^-+|-+$/g, "") ||
+                      "agency"}
+                    /&lt;report-id&gt;
+                  </div>
                 </div>
 
                 <div>

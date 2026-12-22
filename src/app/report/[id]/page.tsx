@@ -97,6 +97,80 @@ function ReportContent() {
     ok: boolean;
     text: string;
   } | null>(null);
+  const [actionTasks, setActionTasks] = useState<
+    Array<{
+      id: string;
+      title: string;
+      pillar: string;
+      severity: string;
+      status: "todo" | "in_progress" | "done";
+    }>
+  >([]);
+  const [generatingTasks, setGeneratingTasks] = useState(false);
+
+  useEffect(() => {
+    if (!user.authenticated || !reportId) return;
+    fetch(`/api/tasks?auditId=${encodeURIComponent(reportId)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.tasks)) setActionTasks(d.tasks);
+      })
+      .catch(() => {});
+  }, [user.authenticated, reportId]);
+
+  async function handleGenerateTasksFromChecks() {
+    if (!user.authenticated) {
+      window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+      return;
+    }
+    const failing = (report.checks || [])
+      .filter((c) => c.severity !== "pass")
+      .slice(0, 12)
+      .map((c) => ({
+        title: c.title,
+        pillar: c.pillar || "Technical SEO",
+        severity: c.severity || "warning",
+      }));
+    if (failing.length === 0) return;
+    setGeneratingTasks(true);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          auditId: report.id,
+          domain: report.domain,
+          tasks: failing,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data?.tasks)) {
+        setActionTasks((prev) => [...data.tasks, ...prev]);
+      }
+    } finally {
+      setGeneratingTasks(false);
+    }
+  }
+
+  async function handleCycleTaskStatus(
+    taskId: string,
+    currentStatus: "todo" | "in_progress" | "done"
+  ) {
+    const nextStatus =
+      currentStatus === "todo"
+        ? "in_progress"
+        : currentStatus === "in_progress"
+        ? "done"
+        : "todo";
+    setActionTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t))
+    );
+    await fetch("/api/tasks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: taskId, status: nextStatus }),
+    }).catch(() => {});
+  }
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -565,6 +639,23 @@ function ReportContent() {
                     <Mail className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Email Report</span>
                   </button>
+                  <Link
+                    href={`/p/${
+                      whiteLabel.agencySlug ||
+                      (whiteLabel.agencyName || "agency")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]+/g, "-")
+                        .replace(/^-+|-+$/g, "") ||
+                      "agency"
+                    }/${encodeURIComponent(report.id)}`}
+                    target="_blank"
+                    role="menuitem"
+                    onClick={() => setExportMenuOpen(false)}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-accent" />
+                    <span>Open Client Portal</span>
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"
@@ -1682,6 +1773,67 @@ export const metadata: Metadata = {
             </div>
           </div>
         </div>
+
+        {/* Remediation Action Plan */}
+        <section className="no-print bg-card rounded-3xl border border-line p-6 sp-card-shadow space-y-4 text-ink">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-accent">
+                Client Deliverable Tracker
+              </span>
+              <h3 className="text-base font-bold font-display text-ink">
+                Remediation Action Plan
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateTasksFromChecks}
+              disabled={generatingTasks}
+              className="sp-btn sp-btn-primary text-xs px-3.5 py-2 cursor-pointer disabled:opacity-60"
+            >
+              {generatingTasks
+                ? "Creating Tasks..."
+                : "Generate Tasks from Failing Checks"}
+            </button>
+          </div>
+
+          {actionTasks.length === 0 ? (
+            <p className="text-xs text-mute">
+              Generate an actionable checklist from this report&apos;s failing checks so your team and client portal can track remediation progress.
+            </p>
+          ) : (
+            <div className="divide-y divide-line">
+              {actionTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink truncate">
+                      {task.title}
+                    </div>
+                    <div className="text-[10px] font-mono text-mute">
+                      {task.pillar} • {task.severity}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCycleTaskStatus(task.id, task.status)}
+                    className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase border cursor-pointer shrink-0 ${
+                      task.status === "done"
+                        ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
+                        : task.status === "in_progress"
+                        ? "bg-amber-500/15 text-amber-600 border-amber-500/30"
+                        : "bg-stage text-mute border-line"
+                    }`}
+                  >
+                    {task.status.replace("_", " ")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* White-Label Report Footer */}
         <footer className="bg-card rounded-2xl border border-line p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-mute">

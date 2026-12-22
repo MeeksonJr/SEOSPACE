@@ -161,6 +161,7 @@ export interface DomainComparisonRecord {
 
 export interface WhiteLabelConfig {
   agencyName: string;
+  agencySlug?: string;
   logoText: string;
   primaryColor: string;
   accentColor: string;

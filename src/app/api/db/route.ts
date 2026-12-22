@@ -200,8 +200,16 @@ export async function POST(req: NextRequest) {
       if (!gate.allowed) {
         return NextResponse.json({ error: gate.error, code: gate.code }, { status: gate.status });
       }
-      const saved = saveWhiteLabelToServerDb(body.whiteLabel, session.sub);
-      await upsertWhiteLabelToSupabase(saved);
+      const rawSlug = String(body.whiteLabel.agencySlug || body.whiteLabel.agencyName || "agency")
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60);
+      const saved = saveWhiteLabelToServerDb(
+        { ...body.whiteLabel, agencySlug: rawSlug || "agency" },
+        session.sub
+      );
+      await upsertWhiteLabelToSupabase(saved, session.sub);
       return NextResponse.json({
         ok: true,
         whiteLabel: saved,

@@ -12,6 +12,7 @@ import {
   getSessionFromRequest,
 } from "@/lib/auth/session";
 import { SAMPLE_AUDITS } from "@/lib/sample-audits";
+import { getServerSupabaseAdmin } from "@/lib/supabase/client";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -113,7 +114,27 @@ export async function POST(req: NextRequest) {
       : enrichedReport;
 
     const savedReport = saveAuditToServerDb(reportToSave);
-    await upsertAuditToSupabase(savedReport);
+    await upsertAuditToSupabase(savedReport, quota.session?.sub);
+
+    // Non-blocking historical snapshot for progression timeline
+    const supabaseAdmin = getServerSupabaseAdmin();
+    if (supabaseAdmin) {
+      void supabaseAdmin
+        .from("audit_snapshots")
+        .insert({
+          id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          owner_id: quota.session?.sub || null,
+          audit_id: savedReport.id,
+          domain: savedReport.domain,
+          overall_score: savedReport.overallScore,
+          seo_score: savedReport.pillars?.seo?.score ?? null,
+          cro_score: savedReport.pillars?.cro?.score ?? null,
+          geo_score: savedReport.pillars?.geo?.score ?? null,
+          a11y_score: savedReport.pillars?.a11y?.score ?? null,
+          security_score: savedReport.pillars?.security?.score ?? null,
+        })
+        .then(() => {}, () => {});
+    }
 
     const res = NextResponse.json({
       report: savedReport,

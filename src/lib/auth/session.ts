@@ -55,6 +55,7 @@ export interface StoredUserRecord {
   trialCode?: string | null;
   trialSource?: string | null;
   trialEndsAt?: string | null;
+  emailVerificationBypassUntil?: string | null;
   usage: MonthlyUsage;
   createdAt: string;
   updatedAt: string;
@@ -70,6 +71,7 @@ export interface SessionPayload {
   onboardingComplete: boolean;
   trialSource?: string | null;
   trialEndsAt?: string | null;
+  emailVerificationBypassUntil?: string | null;
   exp: number;
 }
 
@@ -206,6 +208,7 @@ export function createSessionCookieToken(user: StoredUserRecord): string {
     onboardingComplete: user.onboardingComplete,
     trialSource: user.trialSource || null,
     trialEndsAt: user.trialEndsAt || null,
+    emailVerificationBypassUntil: user.emailVerificationBypassUntil || null,
     exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
   };
   return signPayload(payload);
@@ -741,4 +744,83 @@ export function checkAndConsumeServerQuota(
     used: used + (consume ? 1 : 0),
     limit,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Stateless HMAC Email Verification & Password Reset Helpers
+// ---------------------------------------------------------------------------
+export function generateEmailVerificationCode(email: string, bucketOffset = 0): string {
+  const bucket = Math.floor(Date.now() / (15 * 60 * 1000)) + bucketOffset;
+  const hmac = crypto
+    .createHmac("sha256", getSigningSecret())
+    .update(`verify-code:${email.trim().toLowerCase()}:${bucket}`)
+    .digest();
+  const num = hmac.readUInt32BE(0) % 1000000;
+  return String(num).padStart(6, "0");
+}
+
+export function verifyEmailVerificationCode(email: string, code: string): boolean {
+  const cleanCode = code.trim();
+  if (!/^\d{6}$/.test(cleanCode)) return false;
+  for (const offset of [0, -1]) {
+    const expected = generateEmailVerificationCode(email, offset);
+    try {
+      if (
+        crypto.timingSafeEqual(
+          Buffer.from(cleanCode, "utf8"),
+          Buffer.from(expected, "utf8")
+        )
+      ) {
+        return true;
+      }
+    } catch {
+      // continue
+    }
+  }
+  return false;
+}
+
+export function createEmailVerificationToken(email: string): string {
+  return signPayload({
+    purpose: "verify_email",
+    email: email.trim().toLowerCase(),
+    exp: Date.now() + 24 * 60 * 60 * 1000,
+  });
+}
+
+export function verifyEmailVerificationToken(token: string): string | null {
+  const decoded = verifySignedToken<{ purpose?: string; email?: string }>(token);
+  if (!decoded || decoded.purpose !== "verify_email" || !decoded.email) {
+    return null;
+  }
+  return decoded.email.trim().toLowerCase();
+}
+
+export function createPasswordResetToken(email: string): string {
+  return signPayload({
+    purpose: "reset_password",
+    email: email.trim().toLowerCase(),
+    exp: Date.now() + 30 * 60 * 1000,
+  });
+}
+
+export function verifyPasswordResetToken(token: string): string | null {
+  const decoded = verifySignedToken<{ purpose?: string; email?: string }>(token);
+  if (!decoded || decoded.purpose !== "reset_password" || !decoded.email) {
+    return null;
+  }
+  return decoded.email.trim().toLowerCase();
+}
+
+export function isEmailVerificationRequired(
+  user: Pick<StoredUserRecord, "emailVerified" | "emailVerificationBypassUntil">
+): boolean {
+  if (user.emailVerified) return false;
+  if (user.emailVerificationBypassUntil) {
+    const ts = Date.parse(user.emailVerificationBypassUntil);
+    if (Number.isFinite(ts) && ts > Date.now()) {
+      return false;
+    }
+  }
+  return true;
 }

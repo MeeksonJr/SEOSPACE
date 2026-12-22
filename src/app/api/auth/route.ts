@@ -3,20 +3,29 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   attachSessionCookie,
   clearSessionCookie,
+  createEmailVerificationToken,
+  createPasswordResetToken,
   emptyMonthlyUsage,
+  generateEmailVerificationCode,
   getCapabilitiesForUser,
   getSessionFromRequest,
   getUserByEmail,
   hashPassword,
+  isEmailVerificationRequired,
   listRegisteredUsers,
   PlanTier,
   resolveEffectivePlan,
   StoredUserRecord,
   syncUserMetadataToSupabase,
   upsertUserRecord,
+  validateEvaluationCode,
   verifyAdminRequest,
+  verifyEmailVerificationCode,
+  verifyEmailVerificationToken,
   verifyPassword,
+  verifyPasswordResetToken,
 } from "@/lib/auth/session";
+import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email/resend";
 import { getBrowserSupabaseClient, getServerSupabaseAdmin } from "@/lib/supabase/client";
 
 function toPublicUserDto(user: StoredUserRecord) {
@@ -35,6 +44,8 @@ function toPublicUserDto(user: StoredUserRecord) {
       year: "numeric",
     }),
     emailVerified: user.emailVerified,
+    emailVerificationBypassUntil: user.emailVerificationBypassUntil || null,
+    verificationRequired: isEmailVerificationRequired(user),
     onboardingComplete: user.onboardingComplete,
     heardFrom: user.heardFrom || undefined,
     primaryDomain: user.primaryDomain || undefined,
@@ -137,6 +148,8 @@ export async function GET(req: NextRequest) {
             })
           : "Dec 2026",
         emailVerified: row.email_verified !== false,
+        emailVerificationBypassUntil: null,
+        verificationRequired: row.email_verified === false,
         onboardingComplete: true,
         heardFrom: undefined,
         primaryDomain: undefined,
@@ -298,6 +311,282 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, user: toPublicUserDto(updated) });
     }
 
+    // --------------------------------------------------------
+    // VERIFY EMAIL (Token or 6-digit code)
+    // --------------------------------------------------------
+    if (action === "verify_email") {
+      const token = String(body?.token || "").trim();
+      const rawEmail = String(body?.email || "").trim().toLowerCase();
+      const code = String(body?.code || "").trim();
+
+      let verifiedEmail: string | null = null;
+      if (token) {
+        verifiedEmail = verifyEmailVerificationToken(token);
+      } else if (rawEmail && code && verifyEmailVerificationCode(rawEmail, code)) {
+        verifiedEmail = rawEmail;
+      }
+
+      if (!verifiedEmail) {
+        return NextResponse.json(
+          { error: "Invalid or expired verification code/link. Request a new one below." },
+          { status: 400 }
+        );
+      }
+
+      let record = getUserByEmail(verifiedEmail);
+      const supabase = getServerSupabaseAdmin();
+      if (!record && supabase) {
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("email", verifiedEmail)
+          .maybeSingle();
+        if (profileRow?.id) {
+          record = upsertUserRecord({
+            id: String(profileRow.id),
+            email: verifiedEmail,
+            name: String(profileRow.full_name || verifiedEmail.split("@")[0]),
+            passwordHash: "",
+            role: profileRow.role === "admin" ? "admin" : "user",
+            plan: "starter",
+            emailVerified: true,
+            emailVerificationBypassUntil: null,
+            onboardingComplete: false,
+            usage: emptyMonthlyUsage(),
+            createdAt: String(profileRow.created_at || new Date().toISOString()),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      if (!record) {
+        return NextResponse.json(
+          { error: "Account not found for this email address." },
+          { status: 404 }
+        );
+      }
+
+      const updated = upsertUserRecord({
+        ...record,
+        emailVerified: true,
+        emailVerificationBypassUntil: null,
+      });
+
+      if (supabase && updated.id) {
+        await supabase.auth.admin
+          .updateUserById(updated.id, { email_confirm: true })
+          .catch(() => {});
+      }
+      await syncUserMetadataToSupabase(updated);
+
+      const res = NextResponse.json({
+        ok: true,
+        redirectTo: updated.onboardingComplete ? "/dashboard" : "/onboarding",
+        user: toPublicUserDto(updated),
+      });
+      return attachSessionCookie(res, updated);
+    }
+
+    // --------------------------------------------------------
+    // RESEND VERIFICATION EMAIL
+    // --------------------------------------------------------
+    if (action === "resend_verification") {
+      const targetEmail = String(body?.email || "").trim().toLowerCase();
+      if (!targetEmail || !targetEmail.includes("@")) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        );
+      }
+      const record = getUserByEmail(targetEmail);
+      const code = generateEmailVerificationCode(targetEmail);
+      const token = createEmailVerificationToken(targetEmail);
+      const origin = req.nextUrl.origin;
+      const verifyUrl = `${origin}/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(targetEmail)}`;
+
+      await sendVerificationEmail({
+        to: targetEmail,
+        name: record?.name || targetEmail.split("@")[0],
+        code,
+        verifyUrl,
+        ownerId: record?.id,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: "A fresh 6-digit verification code and confirmation link were sent.",
+      });
+    }
+
+    // --------------------------------------------------------
+    // APPLY FLIPPA / PARTNER EVAL CODE TO BYPASS VERIFICATION
+    // --------------------------------------------------------
+    if (action === "apply_eval_bypass") {
+      const targetEmail = String(body?.email || "").trim().toLowerCase();
+      const evalCode = String(body?.evalCode || "").trim();
+      const grant = validateEvaluationCode(evalCode);
+      if (!grant) {
+        return NextResponse.json(
+          { error: "Invalid evaluation code. Double-check the code from our Flippa listing." },
+          { status: 400 }
+        );
+      }
+      const record = getUserByEmail(targetEmail);
+      if (!record) {
+        return NextResponse.json(
+          { error: "Account not found for that email address. Please sign up first." },
+          { status: 404 }
+        );
+      }
+      const trialEndsAt = new Date(
+        Date.now() + grant.durationDays * 24 * 60 * 60 * 1000
+      ).toISOString();
+
+      const updated = upsertUserRecord({
+        ...record,
+        plan: grant.plan,
+        trialCode: grant.code,
+        trialSource: grant.trialSource,
+        trialEndsAt,
+        emailVerificationBypassUntil: trialEndsAt,
+      });
+
+      const supabase = getServerSupabaseAdmin();
+      if (supabase && updated.id) {
+        await supabase.auth.admin
+          .updateUserById(updated.id, { email_confirm: true })
+          .catch(() => {});
+      }
+      await syncUserMetadataToSupabase(updated);
+
+      const res = NextResponse.json({
+        ok: true,
+        redirectTo: updated.onboardingComplete ? "/dashboard" : "/onboarding",
+        user: toPublicUserDto(updated),
+      });
+      return attachSessionCookie(res, updated);
+    }
+
+    // --------------------------------------------------------
+    // FORGOT PASSWORD (Send Resend reset link)
+    // --------------------------------------------------------
+    if (action === "forgot_password") {
+      const targetEmail = String(body?.email || "").trim().toLowerCase();
+      if (!targetEmail || !targetEmail.includes("@")) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        );
+      }
+
+      let record = getUserByEmail(targetEmail);
+      if (!record) {
+        const supabase = getServerSupabaseAdmin();
+        if (supabase) {
+          const { data: profileRow } = await supabase
+            .from("profiles")
+            .select("id, full_name")
+            .eq("email", targetEmail)
+            .maybeSingle();
+          if (profileRow?.id) {
+            record = {
+              id: String(profileRow.id),
+              email: targetEmail,
+              name: String(profileRow.full_name || targetEmail.split("@")[0]),
+              passwordHash: "",
+              role: "user",
+              plan: "starter",
+              emailVerified: true,
+              onboardingComplete: true,
+              usage: emptyMonthlyUsage(),
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+          }
+        }
+      }
+
+      if (record) {
+        const token = createPasswordResetToken(targetEmail);
+        const resetUrl = `${req.nextUrl.origin}/login?reset_token=${encodeURIComponent(token)}`;
+        await sendPasswordResetEmail({
+          to: targetEmail,
+          name: record.name,
+          resetUrl,
+          ownerId: record.id,
+        }).catch(() => {});
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: "If an account exists for that email, a password reset link has been sent.",
+      });
+    }
+
+    // --------------------------------------------------------
+    // RESET PASSWORD
+    // --------------------------------------------------------
+    if (action === "reset_password") {
+      const token = String(body?.token || "").trim();
+      const newPassword = String(body?.password || "");
+      const verifiedEmail = verifyPasswordResetToken(token);
+      if (!verifiedEmail) {
+        return NextResponse.json(
+          { error: "Invalid or expired password reset link." },
+          { status: 400 }
+        );
+      }
+      if (newPassword.length < 8) {
+        return NextResponse.json(
+          { error: "Password must be at least 8 characters long." },
+          { status: 400 }
+        );
+      }
+
+      let record = getUserByEmail(verifiedEmail);
+      const supabase = getServerSupabaseAdmin();
+      if (!record && supabase) {
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("email", verifiedEmail)
+          .maybeSingle();
+        if (profileRow?.id) {
+          record = upsertUserRecord({
+            id: String(profileRow.id),
+            email: verifiedEmail,
+            name: String(profileRow.full_name || verifiedEmail.split("@")[0]),
+            passwordHash: "",
+            role: profileRow.role === "admin" ? "admin" : "user",
+            plan: "starter",
+            emailVerified: true,
+            onboardingComplete: true,
+            usage: emptyMonthlyUsage(),
+            createdAt: String(profileRow.created_at || new Date().toISOString()),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      if (!record) {
+        return NextResponse.json({ error: "Account not found." }, { status: 404 });
+      }
+
+      const updated = upsertUserRecord({
+        ...record,
+        passwordHash: hashPassword(newPassword),
+        emailVerified: true,
+      });
+
+      if (supabase && updated.id) {
+        await supabase.auth.admin
+          .updateUserById(updated.id, { password: newPassword, email_confirm: true })
+          .catch(() => {});
+      }
+
+      return NextResponse.json({ ok: true });
+    }
+
     const email = String(body?.email || "").trim().toLowerCase();
     const password = String(body?.password || "");
     const name = String(body?.name || "").trim();
@@ -327,6 +616,18 @@ export async function POST(req: NextRequest) {
         email.split("@")[0].replace(/[^a-zA-Z0-9]/g, " ") ||
         "Seospace Member";
 
+      const evalCode = String(body?.evalCode || "").trim();
+      const evalGrant = evalCode ? validateEvaluationCode(evalCode) : null;
+      if (evalCode && !evalGrant) {
+        return NextResponse.json(
+          {
+            error:
+              "Invalid evaluation code. Double-check the code from our Flippa listing or leave it blank.",
+          },
+          { status: 400 }
+        );
+      }
+
       const existingLocal = getUserByEmail(email);
       if (existingLocal) {
         return NextResponse.json(
@@ -334,6 +635,12 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
+
+      const trialEndsAt = evalGrant
+        ? new Date(
+            Date.now() + evalGrant.durationDays * 24 * 60 * 60 * 1000
+          ).toISOString()
+        : null;
 
       let userId: string = crypto.randomUUID();
       if (supabase) {
@@ -354,9 +661,12 @@ export async function POST(req: NextRequest) {
           await supabase.auth.admin.createUser({
             email,
             password,
-            email_confirm: true,
+            email_confirm: Boolean(evalGrant),
             user_metadata: { full_name: cleanName },
-            app_metadata: { plan: "starter", onboardingComplete: false },
+            app_metadata: {
+              plan: evalGrant ? evalGrant.plan : "starter",
+              onboardingComplete: false,
+            },
           });
 
         if (createErr) {
@@ -377,8 +687,12 @@ export async function POST(req: NextRequest) {
         name: cleanName,
         passwordHash: hashPassword(password),
         role: "user",
-        plan: "starter", // Never trust client-supplied paid plans at signup
-        emailVerified: true,
+        plan: evalGrant ? evalGrant.plan : "starter",
+        emailVerified: false,
+        emailVerificationBypassUntil: trialEndsAt,
+        trialCode: evalGrant ? evalGrant.code : null,
+        trialSource: evalGrant ? evalGrant.trialSource : null,
+        trialEndsAt,
         onboardingComplete: false,
         usage: emptyMonthlyUsage(),
         createdAt: new Date().toISOString(),
@@ -387,12 +701,33 @@ export async function POST(req: NextRequest) {
 
       await syncUserMetadataToSupabase(newUser);
 
-      const res = NextResponse.json({
+      if (evalGrant) {
+        const res = NextResponse.json({
+          ok: true,
+          trialBypassGranted: true,
+          redirectTo: "/onboarding",
+          user: toPublicUserDto(newUser),
+        });
+        return attachSessionCookie(res, newUser);
+      }
+
+      const code = generateEmailVerificationCode(email);
+      const token = createEmailVerificationToken(email);
+      const verifyUrl = `${req.nextUrl.origin}/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+      await sendVerificationEmail({
+        to: email,
+        name: cleanName,
+        code,
+        verifyUrl,
+        ownerId: userId,
+      }).catch(() => {});
+
+      return NextResponse.json({
         ok: true,
-        redirectTo: "/onboarding",
-        user: toPublicUserDto(newUser),
+        requiresVerification: true,
+        email,
+        redirectTo: `/verify-email?email=${encodeURIComponent(email)}`,
       });
-      return attachSessionCookie(res, newUser);
     }
 
     // --------------------------------------------------------
@@ -483,6 +818,18 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { error: "Invalid email or password." },
           { status: 401 }
+        );
+      }
+
+      if (isEmailVerificationRequired(localUser)) {
+        return NextResponse.json(
+          {
+            error:
+              "Please verify your email address to sign in (or enter a Flippa evaluation code on the verification page).",
+            requiresVerification: true,
+            email,
+          },
+          { status: 403 }
         );
       }
 

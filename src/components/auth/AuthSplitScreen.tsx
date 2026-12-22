@@ -28,14 +28,21 @@ export function AuthSplitScreen({
 }: AuthSplitScreenProps) {
   const router = useRouter();
   const { isDark, toggleTheme } = usePublicTheme(false);
-  const [mode, setMode] = useState<"login" | "signup" | "magic">(
-    initialMode === "verify" ? "login" : initialMode
-  );
+  const [mode, setMode] = useState<
+    "login" | "signup" | "magic" | "verify" | "forgot" | "reset"
+  >(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [evalCode, setEvalCode] = useState("");
+  const [showEvalField, setShowEvalField] = useState(false);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyEvalCode, setVerifyEvalCode] = useState("");
+  const [showVerifyEval, setShowVerifyEval] = useState(false);
+  const [resetToken, setResetToken] = useState("");
   const [nextPath, setNextPath] = useState("/dashboard");
   const [authError, setAuthError] = useState("");
+  const [infoMessage, setInfoMessage] = useState("");
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
@@ -59,7 +66,34 @@ export function AuthSplitScreen({
           : errParam
       );
     }
-  }, []);
+    const rt = params.get("reset_token");
+    if (rt) {
+      setResetToken(rt);
+      setMode("reset");
+    }
+    const verifyToken = params.get("token");
+    if (initialMode === "verify" && verifyToken) {
+      setLoading(true);
+      fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify_email", token: verifyToken }),
+      })
+        .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+        .then(({ ok, d }) => {
+          if (ok && d?.user) {
+            saveWorkspaceUser({ ...d.user, authenticated: true });
+            router.push(d.redirectTo || "/onboarding");
+          } else {
+            setAuthError(
+              d?.error || "Verification link expired. Enter your 6-digit code or resend."
+            );
+          }
+        })
+        .catch(() => setAuthError("Failed to verify email link."))
+        .finally(() => setLoading(false));
+    }
+  }, [initialMode, router]);
 
   const onboardingSlides = [
     {
@@ -174,12 +208,22 @@ export function AuthSplitScreen({
           email: cleanEmail,
           password,
           name: name.trim(),
+          ...(mode === "signup" && evalCode.trim() ? { evalCode: evalCode.trim() } : {}),
         }),
       });
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 403 && data?.requiresVerification) {
+          router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
+          return;
+        }
         setAuthError(data?.error || "Authentication failed. Please try again.");
+        return;
+      }
+
+      if (data?.requiresVerification) {
+        router.push(data.redirectTo || `/verify-email?email=${encodeURIComponent(cleanEmail)}`);
         return;
       }
 
@@ -194,6 +238,172 @@ export function AuthSplitScreen({
       }
     } catch {
       setAuthError("Network error while authenticating. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleVerifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setInfoMessage("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !verifyCode.trim()) {
+      setAuthError("Enter your email address and 6-digit verification code.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_email",
+          email: cleanEmail,
+          code: verifyCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data?.error || "Verification failed.");
+        return;
+      }
+      if (data?.user) {
+        saveWorkspaceUser({ ...data.user, authenticated: true });
+      }
+      router.push(data?.redirectTo || "/onboarding");
+    } catch {
+      setAuthError("Network error while verifying email.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendCode() {
+    setAuthError("");
+    setInfoMessage("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setAuthError("Enter your email address first.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "resend_verification", email: cleanEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data?.error || "Could not resend verification code.");
+      } else {
+        setInfoMessage(data?.message || "Verification email sent.");
+      }
+    } catch {
+      setAuthError("Failed to resend verification email.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleApplyEvalBypass(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setInfoMessage("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !verifyEvalCode.trim()) {
+      setAuthError("Enter your email and Flippa evaluation code.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "apply_eval_bypass",
+          email: cleanEmail,
+          evalCode: verifyEvalCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data?.error || "Invalid evaluation code.");
+        return;
+      }
+      if (data?.user) {
+        saveWorkspaceUser({ ...data.user, authenticated: true });
+      }
+      router.push(data?.redirectTo || "/onboarding");
+    } catch {
+      setAuthError("Network error while applying evaluation code.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setInfoMessage("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setAuthError("Enter your account email address.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "forgot_password", email: cleanEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data?.error || "Could not send password reset email.");
+      } else {
+        setInfoMessage(
+          data?.message ||
+            "If an account exists for that email, a password reset link has been sent."
+        );
+      }
+    } catch {
+      setAuthError("Network error while sending reset link.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setInfoMessage("");
+    if (password.length < 8) {
+      setAuthError("Password must be at least 8 characters long.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset_password",
+          token: resetToken,
+          password,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data?.error || "Could not reset password.");
+      } else {
+        setInfoMessage("Password updated! Sign in below with your new password.");
+        setPassword("");
+        setMode("login");
+      }
+    } catch {
+      setAuthError("Network error while updating password.");
     } finally {
       setLoading(false);
     }
@@ -226,6 +436,12 @@ export function AuthSplitScreen({
                   ? "Workspace Sign-In"
                   : mode === "signup"
                   ? "Create Your Account"
+                  : mode === "verify"
+                  ? "Email Verification"
+                  : mode === "forgot"
+                  ? "Account Recovery"
+                  : mode === "reset"
+                  ? "Set New Password"
                   : "Email Magic Link"}
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight text-ink mt-1">
@@ -233,12 +449,24 @@ export function AuthSplitScreen({
                   ? "Sign in to Seospace"
                   : mode === "signup"
                   ? "Set up your Seospace workspace"
+                  : mode === "verify"
+                  ? "Confirm your email address"
+                  : mode === "forgot"
+                  ? "Reset your password"
+                  : mode === "reset"
+                  ? "Choose a new password"
                   : "Sign in via Magic Link"}
               </h1>
               <p className="mt-2 text-xs sm:text-sm text-mute leading-relaxed">
                 {mode === "login"
                   ? "Access your saved domain audits, GEO visibility scans, sitemap crawls, and reports."
-                  : "Create an account to start with 3 free audits/month — or redeem a Flippa / Partner Evaluation Code during onboarding."}
+                  : mode === "verify"
+                  ? "Enter the 6-digit code sent to your inbox — or enter a Flippa Evaluation Code to skip verification during your 7-day trial."
+                  : mode === "forgot"
+                  ? "Enter your account email and we will send a 30-minute password reset link via Resend."
+                  : mode === "reset"
+                  ? "Enter a new password (minimum 8 characters) for your Seospace workspace."
+                  : "Create an account to start with 3 free audits/month — or redeem a Flippa / Partner Evaluation Code."}
               </p>
             </div>
 
@@ -330,13 +558,178 @@ export function AuthSplitScreen({
               <div className="h-px bg-line flex-1" />
             </div>
 
+            {infoMessage && (
+              <div className="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {infoMessage}
+              </div>
+            )}
+
             {authError && (
               <div className="mb-4 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs font-semibold text-rose-600 dark:text-rose-400">
                 {authError}
               </div>
             )}
 
-            {mode === "magic" && magicLinkSent ? (
+            {mode === "verify" ? (
+              <div className="space-y-4">
+                <form onSubmit={handleVerifyCode} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="verify-email-input"
+                      className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                    >
+                      Account Email
+                    </label>
+                    <input
+                      id="verify-email-input"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@company.com"
+                      className="w-full px-4 py-2.5 rounded-2xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="verify-code-input"
+                      className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                    >
+                      6-Digit Verification Code
+                    </label>
+                    <input
+                      id="verify-code-input"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={verifyCode}
+                      onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      className="w-full px-4 py-3 rounded-2xl border border-line bg-stage text-ink text-center font-mono text-lg tracking-[0.35em] focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="sp-btn sp-btn-primary w-full py-3 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>{loading ? "Verifying..." : "Verify Email & Continue"}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <button
+                    type="button"
+                    onClick={handleResendCode}
+                    disabled={loading}
+                    className="text-accent font-semibold hover:underline cursor-pointer"
+                  >
+                    Resend 6-digit code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowVerifyEval((prev) => !prev)}
+                    className="text-ink font-semibold hover:text-accent cursor-pointer"
+                  >
+                    {showVerifyEval ? "Hide Flippa code" : "Have a Flippa Evaluation Code?"}
+                  </button>
+                </div>
+
+                {showVerifyEval && (
+                  <form
+                    onSubmit={handleApplyEvalBypass}
+                    className="p-4 rounded-2xl bg-stage border border-line space-y-3"
+                  >
+                    <div className="text-xs font-bold text-ink">
+                      Bypass Verification During 7-Day Flippa Trial
+                    </div>
+                    <input
+                      type="text"
+                      value={verifyEvalCode}
+                      onChange={(e) => setVerifyEvalCode(e.target.value)}
+                      placeholder="Enter Flippa Evaluation Code"
+                      className="w-full px-3.5 py-2 rounded-xl border border-line bg-card text-ink text-xs font-mono focus:outline-none focus:border-accent"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="sp-btn sp-btn-dark w-full py-2 text-xs font-bold cursor-pointer"
+                    >
+                      Apply Trial Code &amp; Enter Workspace
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : mode === "forgot" ? (
+              <form onSubmit={handleForgotPassword} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="forgot-email-input"
+                    className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                  >
+                    Account Email Address
+                  </label>
+                  <input
+                    id="forgot-email-input"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    className="w-full px-4 py-2.5 rounded-2xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="sp-btn sp-btn-primary w-full py-3 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{loading ? "Sending..." : "Send Reset Link"}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError("");
+                    setMode("login");
+                  }}
+                  className="text-xs font-semibold text-mute hover:text-ink cursor-pointer"
+                >
+                  ← Back to Sign In
+                </button>
+              </form>
+            ) : mode === "reset" ? (
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="reset-password-input"
+                    className="block text-xs font-semibold text-ink mb-1.5 font-mono"
+                  >
+                    New Password (min. 8 characters)
+                  </label>
+                  <input
+                    id="reset-password-input"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full px-4 py-2.5 rounded-2xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="sp-btn sp-btn-primary w-full py-3 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{loading ? "Updating..." : "Update Password"}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            ) : mode === "magic" && magicLinkSent ? (
               <div className="p-5 rounded-2xl bg-stage border border-line space-y-3">
                 <div className="flex items-center gap-2 text-ink font-bold text-sm font-display">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -411,13 +804,28 @@ export function AuthSplitScreen({
                       >
                         Password (min. 8 characters)
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => setMode("magic")}
-                        className="text-accent hover:underline font-medium cursor-pointer"
-                      >
-                        Magic link?
-                      </button>
+                      <div className="flex items-center gap-3">
+                        {mode === "login" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthError("");
+                              setInfoMessage("");
+                              setMode("forgot");
+                            }}
+                            className="text-mute hover:text-ink font-medium cursor-pointer"
+                          >
+                            Forgot password?
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setMode("magic")}
+                          className="text-accent hover:underline font-medium cursor-pointer"
+                        >
+                          Magic link?
+                        </button>
+                      </div>
                     </div>
                     <div className="relative">
                       <Lock
@@ -439,6 +847,34 @@ export function AuthSplitScreen({
                         className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-line bg-stage text-ink text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
+                  </div>
+                )}
+
+                {mode === "signup" && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowEvalField((prev) => !prev)}
+                      className="text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+                    >
+                      {showEvalField
+                        ? "Hide Flippa / Partner Evaluation Code"
+                        : "Have a Flippa / Partner Evaluation Code?"}
+                    </button>
+                    {showEvalField && (
+                      <div className="mt-2 p-3 rounded-2xl bg-stage border border-line space-y-1.5">
+                        <input
+                          type="text"
+                          value={evalCode}
+                          onChange={(e) => setEvalCode(e.target.value)}
+                          placeholder="Enter Evaluation Code (optional)"
+                          className="w-full px-3 py-2 rounded-xl border border-line bg-card text-ink text-xs font-mono focus:outline-none focus:border-accent"
+                        />
+                        <p className="text-[10px] text-mute">
+                          Skip email verification during your 7-day evaluation trial.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 

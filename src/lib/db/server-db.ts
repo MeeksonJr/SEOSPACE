@@ -213,7 +213,10 @@ export function writeServerDb(data: ServerDatabaseSchema): void {
 // SUPABASE POSTGRESQL REAL-TIME PERSISTENCE HELPERS
 // ============================================================================
 
-export async function upsertAuditToSupabase(report: AuditReport): Promise<void> {
+export async function upsertAuditToSupabase(
+  report: AuditReport,
+  ownerId?: string
+): Promise<void> {
   const supabase = getServerSupabaseAdmin();
   if (!supabase) return;
 
@@ -221,6 +224,7 @@ export async function upsertAuditToSupabase(report: AuditReport): Promise<void> 
     await supabase.from("audits").upsert(
       {
         id: report.id,
+        ...(ownerId ? { owner_id: ownerId } : {}),
         url: report.url,
         normalized_url: normalizeUrlKey(report.url),
         domain: report.domain,
@@ -348,15 +352,24 @@ export async function upsertLeadToSupabase(lead: CapturedLead): Promise<void> {
 }
 
 export async function upsertWhiteLabelToSupabase(
-  config: WhiteLabelConfig
+  config: WhiteLabelConfig,
+  ownerId?: string
 ): Promise<void> {
   const supabase = getServerSupabaseAdmin();
   if (!supabase) return;
 
+  const cleanSlug = (config.agencySlug || config.agencyName || "agency")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "agency";
+
   try {
     await supabase.from("agency_whitelabel").upsert(
       {
-        id: "default",
+        id: ownerId || "default",
+        ...(ownerId ? { owner_id: ownerId } : {}),
+        agency_slug: cleanSlug,
         agency_name: config.agencyName,
         logo_text: config.logoText || config.agencyName,
         primary_color: config.primaryColor,

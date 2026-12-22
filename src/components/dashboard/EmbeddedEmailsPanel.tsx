@@ -11,7 +11,20 @@ interface EmailLogRow {
   template_type: string;
   related_slug: string | null;
   status: string;
+  delivered_at?: string | null;
+  opened_at?: string | null;
+  clicked_at?: string | null;
+  bounced_at?: string | null;
   created_at: string;
+}
+
+function getStatusBadgeClass(status: string): string {
+  const s = status.toLowerCase();
+  if (s === "clicked") return "bg-violet-500/15 text-violet-600";
+  if (s === "opened") return "bg-blue-500/15 text-blue-600";
+  if (s === "bounced" || s === "complained") return "bg-red-500/15 text-red-600";
+  if (s === "delivered") return "bg-emerald-500/15 text-emerald-600";
+  return "bg-emerald-500/10 text-emerald-700";
 }
 
 export function EmbeddedEmailsPanel() {
@@ -109,10 +122,19 @@ export function EmbeddedEmailsPanel() {
                     </span>
                   </td>
                   <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-mono font-bold text-[10px]">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono font-bold text-[10px] ${getStatusBadgeClass(row.status)}`}>
                       <CheckCircle2 className="w-3 h-3" />
                       {row.status}
                     </span>
+                    {row.clicked_at ? (
+                      <div className="text-[10px] font-mono text-mute mt-0.5">
+                        Clicked {new Date(row.clicked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </div>
+                    ) : row.opened_at ? (
+                      <div className="text-[10px] font-mono text-mute mt-0.5">
+                        Opened {new Date(row.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="py-3 px-4 font-mono text-mute whitespace-nowrap">
                     {new Date(row.created_at).toLocaleString()}

@@ -238,3 +238,79 @@ export async function sendLeadAlertEmail(params: {
     relatedSlug: params.websiteUrl,
   });
 }
+
+export async function sendVerificationEmail(params: {
+  to: string;
+  name: string;
+  code: string;
+  verifyUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const safeName = escapeHtml(params.name || "there");
+  const safeCode = escapeHtml(params.code);
+  const safeUrl = escapeHtml(params.verifyUrl);
+
+  const html = wrapEmailLayout(
+    "Verify your Seospace AI email",
+    `<h1 style="margin:0 0 12px;font-size:22px;color:#141413;">Confirm your email address, ${safeName}</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       Enter the 6-digit verification code below or click the button to activate your Seospace AI workspace.
+     </p>
+     <div style="background:#e4e0d5;border:1px solid #d3cec1;border-radius:16px;padding:18px;text-align:center;margin:16px 0;">
+       <div style="font-size:11px;font-family:monospace;text-transform:uppercase;letter-spacing:0.12em;color:#58544c;margin-bottom:6px;">Verification Code</div>
+       <div style="font-size:32px;font-weight:800;font-family:monospace;letter-spacing:0.22em;color:#141413;">${safeCode}</div>
+     </div>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Verify Email Address →
+       </a>
+     </p>
+     <p style="font-size:12px;color:#58544c;margin:0;">
+       This code expires in 30 minutes. If you didn&apos;t create a Seospace account, you can safely ignore this email.
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `${params.code} is your Seospace AI verification code`,
+    html,
+    ownerId: params.ownerId,
+    templateType: "email_verification",
+    relatedSlug: params.to,
+  });
+}
+
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  name?: string;
+  resetUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const safeName = escapeHtml(params.name || "there");
+  const safeUrl = escapeHtml(params.resetUrl);
+
+  const html = wrapEmailLayout(
+    "Reset your Seospace AI password",
+    `<h1 style="margin:0 0 12px;font-size:22px;color:#141413;">Reset your password, ${safeName}</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       We received a request to reset the password for your Seospace AI account. Click the button below to choose a new password.
+     </p>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Reset Password →
+       </a>
+     </p>
+     <p style="font-size:12px;color:#58544c;margin:0;">
+       This link is valid for 30 minutes. If you did not request a password reset, you can ignore this message.
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: "Reset your Seospace AI password",
+    html,
+    ownerId: params.ownerId,
+    templateType: "password_reset",
+    relatedSlug: params.to,
+  });
+}
