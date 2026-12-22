@@ -368,12 +368,12 @@ export default function BuyerDiligencePage() {
               <div className="text-xs sm:text-sm font-semibold text-ink">
                 Anonymous visitors cannot bypass sign-up or quotas. Create an account at <code className="font-mono text-brand">/signup</code> and enter the buyer evaluation code shown in our{" "}
                 <a
-                  href="https://flippa.com/14574008"
+                  href="https://flippa.com/15326975"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-brand underline underline-offset-2 hover:opacity-80"
                 >
-                  Flippa Listing #14574008 ↗
+                  Flippa Listing #15326975 ↗
                 </a>{" "}
                 (or Deal Room) during onboarding to unlock a 7-day metered Agency trial (15 audits, 10 GEO scans, Sitemap Crawls &amp; DOCX exports).
               </div>
@@ -383,7 +383,7 @@ export default function BuyerDiligencePage() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-brand/10 text-brand border border-brand/25">
-                ACTIVE FLIPPA AUCTION (#14574008)
+                ACTIVE FLIPPA AUCTION (#15326975)
               </span>
               <h4 className="text-xl sm:text-2xl font-bold font-display text-ink">
                 Acquire Seospace AI Today for USD $495 (BIN)
@@ -395,7 +395,7 @@ export default function BuyerDiligencePage() {
 
             <div className="flex flex-col sm:flex-row gap-3 shrink-0">
               <a
-                href="https://flippa.com/14574008"
+                href="https://flippa.com/15326975"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="sp-btn sp-btn-primary !py-2.5 !px-6 text-sm font-bold flex items-center gap-2"

@@ -419,12 +419,12 @@ export default function OnboardingPage() {
                         <>
                           Evaluating on Flippa? Retrieve the buyer code from our{" "}
                           <a
-                            href="https://flippa.com/14574008"
+                            href="https://flippa.com/15326975"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-accent font-semibold underline underline-offset-2 hover:opacity-80"
                           >
-                            Flippa Listing #14574008 ↗
+                            Flippa Listing #15326975 ↗
                           </a>{" "}
                           (or Deal Room) to unlock a 7-day metered Agency evaluation trial.
                         </>
