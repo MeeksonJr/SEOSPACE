@@ -167,22 +167,10 @@ const NAV_SECTIONS = [
     heading: "Live Shareable Reports & Previews",
     items: [
       {
-        href: "/report/voice-one-com",
-        label: "Audit Report: voice-one.com",
-        desc: "Saved Edge Crawler + Cloudflare DoH DNS diagnostic",
-        icon: Globe,
-      },
-      {
         href: "/report/stripe-com",
         label: "Audit Report: stripe.com",
         desc: "Enterprise 92/100 (A+) benchmark report",
         icon: ShieldCheck,
-      },
-      {
-        href: "/article/art-voiceone-guide",
-        label: "Shareable AI Article & Grader",
-        desc: "Live blog view, SERP snippet & clean HTML export",
-        icon: FileText,
       },
       {
         href: "/widget",

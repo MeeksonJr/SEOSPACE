@@ -392,9 +392,7 @@ const FOOT_COLS: Array<{ title: string; links: Array<{ href: string; label: stri
     links: [
       { href: "/tools", label: "llms.txt, schema & DNS tools" },
       { href: "/compare", label: "Competitor battlecard" },
-      { href: "/report/voice-one-com", label: "Sample audit: voice-one.com" },
       { href: "/report/stripe-com", label: "Sample audit: stripe.com" },
-      { href: "/article/art-voiceone-guide", label: "Sample AI article" },
     ],
   },
   {

@@ -227,7 +227,7 @@ export default function LandingPage() {
             HERO SECTION: Studio Paper Editorial Layout with Real Photography
             ==================================================================== */}
         <section className="px-3 sm:px-6 pt-4 pb-12 sm:pb-20">
-          <div className="mx-auto max-w-[116rem] sp-stage border border-line p-5 sm:p-10 lg:p-14 relative overflow-hidden">
+          <div className="mx-auto max-w-[88rem] sp-stage border border-line p-5 sm:p-10 lg:p-14 relative overflow-hidden">
             {/* Top Eyebrow Tag */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-8" data-reveal>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-line bg-card text-xs">
@@ -407,7 +407,7 @@ export default function LandingPage() {
             PROOF STRIP: Big Count-Up Metrics + Marquee
             ==================================================================== */}
         <section className="py-12 border-y border-line bg-card">
-          <div className="mx-auto max-w-[116rem] px-5 sm:px-8">
+          <div className="mx-auto max-w-[88rem] px-5 sm:px-8">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
               {[
                 { to: 35, suffix: "", label: "Automated checks per URL audit" },
@@ -447,7 +447,7 @@ export default function LandingPage() {
             SECTION: How It Works — 3-Step Asymmetric Ruled Flow
             ==================================================================== */}
         <section id="how" className="py-16 sm:py-24 px-5 sm:px-8">
-          <div className="mx-auto max-w-[116rem]">
+          <div className="mx-auto max-w-[88rem]">
             <div className="max-w-2xl space-y-3" data-reveal>
               <div className="sp-eyebrow text-accent">Workflow Engine</div>
               <h2 className="sp-display text-[clamp(2.4rem,6vw,5rem)] text-ink leading-tight">
@@ -511,7 +511,7 @@ export default function LandingPage() {
             SECTION: 5-Pillar Architectural Breakdown with Real Telemetry
             ==================================================================== */}
         <section id="architecture" className="py-16 sm:py-24 px-5 sm:px-8 border-t border-line bg-stage">
-          <div className="mx-auto max-w-[116rem] space-y-12">
+          <div className="mx-auto max-w-[88rem] space-y-12">
             <div className="max-w-3xl space-y-3" data-reveal>
               <div className="sp-eyebrow text-accent">5-Pillar Diagnostic Framework</div>
               <h2 className="sp-display text-[clamp(2.4rem,6vw,5rem)] text-ink leading-tight">
@@ -618,7 +618,7 @@ export default function LandingPage() {
             SECTION: Live Keyword Explorer & AI Article Studio Showcase
             ==================================================================== */}
         <section className="py-16 sm:py-24 px-5 sm:px-8 border-t border-line bg-card">
-          <div className="mx-auto max-w-[116rem] space-y-12">
+          <div className="mx-auto max-w-[88rem] space-y-12">
             <div className="grid lg:grid-cols-12 gap-8 items-end" data-reveal>
               <div className="lg:col-span-8 space-y-3">
                 <div className="sp-eyebrow text-accent">Niche Keyword Engine</div>
@@ -705,7 +705,7 @@ export default function LandingPage() {
             SECTION: Real Editorial Visual Break (Photography + Case Study)
             ==================================================================== */}
         <section className="py-16 sm:py-24 px-5 sm:px-8 border-t border-line bg-paper">
-          <div className="mx-auto max-w-[116rem]">
+          <div className="mx-auto max-w-[88rem]">
             <div className="rounded-[32px] border border-line bg-night text-[#f3f0e8] p-6 sm:p-12 lg:p-16 relative overflow-hidden sp-card-shadow">
               <div className="grid lg:grid-cols-12 gap-10 items-center relative z-10">
                 {/* Left: Candid Team Review Photography (6 cols) */}
@@ -847,7 +847,7 @@ export default function LandingPage() {
             SECTION: Transparent Pricing Plans (Stripe Integrated)
             ==================================================================== */}
         <section id="pricing" className="py-16 sm:py-24 px-5 sm:px-8 border-t border-line bg-paper">
-          <div className="mx-auto max-w-[116rem] space-y-12">
+          <div className="mx-auto max-w-[88rem] space-y-12">
             <div className="text-center space-y-3" data-reveal>
               <div className="sp-eyebrow text-accent">Transparent Pricing</div>
               <h2 className="sp-display text-[clamp(2.4rem,6vw,5rem)] text-ink leading-tight">

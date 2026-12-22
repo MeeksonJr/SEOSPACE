@@ -22,13 +22,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/tools", changeFrequency: "weekly", priority: 0.9 },
     { path: "/docs", changeFrequency: "weekly", priority: 0.85 },
     { path: "/widget", changeFrequency: "weekly", priority: 0.85 },
-    { path: "/report/voice-one-com", changeFrequency: "daily", priority: 0.85 },
     { path: "/report/stripe-com", changeFrequency: "weekly", priority: 0.85 },
-    {
-      path: "/article/art-voiceone-guide",
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
     { path: "/security", changeFrequency: "monthly", priority: 0.75 },
     { path: "/legal/privacy", changeFrequency: "monthly", priority: 0.7 },
     { path: "/legal/terms", changeFrequency: "monthly", priority: 0.7 },

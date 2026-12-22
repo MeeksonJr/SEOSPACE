@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   Code2,
   Copy,
   Database,
@@ -46,15 +47,13 @@ function ReportContent() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const params = useParams();
   const searchParams = useSearchParams();
-  const reportId = (params?.id as string) || "voice-one-com";
+  const reportId = (params?.id as string) || "stripe-com";
   const wlQuery = searchParams.get("whitelabel");
   const agencyQuery = searchParams.get("agency");
   const colorQuery = searchParams.get("color");
 
   const [report, setReport] = useState<AuditReport>(
-    SAMPLE_AUDITS[reportId] ||
-      SAMPLE_AUDITS["voice-one-com"] ||
-      SAMPLE_AUDITS["stripe-com"]
+    SAMPLE_AUDITS[reportId] || SAMPLE_AUDITS["stripe-com"]
   );
   const [articles, setArticles] = useState<SavedArticle[]>([]);
   const [whiteLabel, setWhiteLabel] = useState<WhiteLabelConfig>(
@@ -81,6 +80,21 @@ function ReportContent() {
   const [activePatchTab, setActivePatchTab] = useState<"schema" | "llms" | "robots" | "nextjs">("schema");
   const [copiedPatch, setCopiedPatch] = useState<string | null>(null);
   const [previewLocked, setPreviewLocked] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportMenuOpen(false);
+    };
+    const onClick = () => setExportMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onClick);
+    };
+  }, [exportMenuOpen]);
 
   useEffect(() => {
     const curUser = getWorkspaceUser();
@@ -298,72 +312,56 @@ function ReportContent() {
 
   return (
     <div className="min-h-screen bg-paper text-ink pb-20 font-sans">
-      {/* Top Action Control Bar (Hidden when printing to PDF) */}
-      <div className="no-print bg-night text-[#f3f0e8] py-2.5 px-4 sm:px-6 border-b border-[#2a2a2c] sticky top-0 z-30">
-        <div className="w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
+      {/* Single Sleek Top Action Bar (Hidden when printing to PDF) */}
+      <header className="no-print bg-night text-[#f3f0e8] px-4 sm:px-6 border-b border-[#2a2a2c] sticky top-0 z-30">
+        <div className="w-full max-w-[116rem] mx-auto h-14 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/dashboard"
-              className="text-[#8a8984] hover:text-[#f3f0e8] inline-flex items-center gap-1.5 font-medium transition"
+              className="text-[#c8c5bc] hover:text-[#f3f0e8] inline-flex items-center gap-1.5 font-medium transition shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Dashboard</span>
             </Link>
-            <span className="text-[#3a3a3c]">|</span>
-            <span className="text-[#8a8984]">
-              Audited URL:{" "}
-              <strong className="text-[#f3f0e8] font-mono">{report.url}</strong>
-            </span>
-            <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] font-mono">
+            <span className="text-[#3a3a3c] shrink-0">|</span>
+            <Link href="/" className="hidden md:inline-flex shrink-0">
+              <SeospaceLogo darkText={false} size="sm" />
+            </Link>
+            <span className="hidden md:inline text-[#3a3a3c] shrink-0">|</span>
+            <strong className="text-[#f3f0e8] font-mono truncate max-w-[180px] sm:max-w-[260px]">
+              {report.domain}
+            </strong>
+            <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono shrink-0">
               <Database className="w-3 h-3" />
-              {(report.metadata?.extractionSource || "Seospace Edge Crawler + Live DOM").replace(/RapidAPI/gi, "Seospace Edge Crawler")}
+              {freshlyFetched ? "Live Scan" : "Saved Snapshot"}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <ThemeToggleButton isDark={isDark} onToggle={toggleTheme} size="sm" />
-            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/40 border border-[#2a2a2c] text-[#8a8984] text-[11px] font-mono">
-              {freshlyFetched ? (
-                <span className="text-emerald-400 font-semibold">
-                  ✓ Fresh Live Data Fetched &amp; Saved
-                </span>
-              ) : (
-                <span>
-                  ✓ Loaded from Saved Database •{" "}
-                  {new Date(report.createdAt).toLocaleDateString()}{" "}
-                  {new Date(report.createdAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              )}
-            </span>
-
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               href={`/compare?primary=${encodeURIComponent(report.url)}`}
-              className="px-3 py-1.5 rounded-xl bg-cobalt hover:opacity-90 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-cobalt hover:opacity-90 text-white font-semibold items-center gap-1.5 cursor-pointer transition"
             >
-              <span>⚔️ Compare vs. Competitor</span>
+              <span>Compare</span>
             </Link>
 
             <button
+              type="button"
               onClick={() => handleLiveRescan(undefined, true)}
               disabled={rescanning}
-              className="px-3 py-1.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              className="px-2.5 py-1.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+              title="Fetch latest live audit data"
             >
               {rescanning ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Fetching Latest Live Data...</span>
-                </>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Fetch Latest Data</span>
-                </>
+                <RefreshCw className="w-3.5 h-3.5" />
               )}
+              <span className="hidden sm:inline">{rescanning ? "Scanning..." : "Refresh"}</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 if (user.plan !== "agency") {
                   setUpgradeReason("feature_locked");
@@ -372,91 +370,125 @@ function ReportContent() {
                 }
                 setWhiteLabelPreview(!whiteLabelPreview);
               }}
-              className={`px-3 py-1.5 rounded-xl font-semibold border transition cursor-pointer text-xs ${
+              className={`hidden lg:inline-flex px-2.5 py-1.5 rounded-xl font-semibold border transition cursor-pointer text-xs ${
                 user.plan !== "agency"
                   ? "bg-accent/10 border-accent/30 text-accent"
                   : whiteLabelPreview
                   ? "bg-accent/20 border-accent/40 text-accent font-bold"
-                  : "bg-black/30 border-[#2a2a2c] text-[#8a8984] hover:text-[#f3f0e8]"
+                  : "bg-black/30 border-[#2a2a2c] text-[#c8c5bc] hover:text-[#f3f0e8]"
               }`}
             >
               {user.plan !== "agency"
-                ? "🔒 White-Label (Agency Only)"
+                ? "White-Label"
                 : whiteLabelPreview
-                ? "✓ White-Label Mode: ON"
-                : "White-Label Mode: OFF"}
+                ? "White-Label: ON"
+                : "White-Label: OFF"}
             </button>
 
-            <button
-              onClick={handleCopyShareLink}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{copiedLink ? "Link Copied!" : "Share Report"}</span>
-            </button>
+            {/* Combined Export Dropdown */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setExportMenuOpen((v) => !v)}
+                className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{copiedLink ? "Copied!" : "Export"}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+              </button>
 
-            <button
-              onClick={() => {
-                if (!user.authenticated) {
-                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
-                  return;
-                }
-                window.print();
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#f3f0e8] text-[#141413] hover:bg-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition shadow-xs"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>PDF</span>
-            </button>
-
-            <button
-              onClick={handleDownloadDocx}
-              title="Download editable Microsoft Word document (.docx)"
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Download className="w-3.5 h-3.5 text-brand" />
-              <span>DOCX</span>
-            </button>
-
-            <button
-              onClick={() => {
-                if (!user.authenticated) {
-                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
-                  return;
-                }
-                handleExportCsv();
-              }}
-              title="Download diagnostic checklist as CSV"
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Download className="w-3.5 h-3.5 text-accent" />
-              <span>CSV</span>
-            </button>
-
-            <button
-              onClick={() => {
-                if (!user.authenticated) {
-                  window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
-                  return;
-                }
-                handleExportJson();
-              }}
-              title="Download complete audit payload as JSON"
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[#f3f0e8] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Code2 className="w-3.5 h-3.5 text-[#f5d547]" />
-              <span>JSON</span>
-            </button>
+              {exportMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-48 rounded-2xl bg-card border border-line shadow-2xl p-1.5 text-ink z-50"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleCopyShareLink();
+                      setExportMenuOpen(false);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-accent" />
+                    <span>{copiedLink ? "Link Copied!" : "Copy Share Link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      if (!user.authenticated) {
+                        window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                        return;
+                      }
+                      window.print();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-ink" />
+                    <span>Print / Save PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleDownloadDocx();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-cobalt" />
+                    <span>Download DOCX</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      if (!user.authenticated) {
+                        window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                        return;
+                      }
+                      handleExportCsv();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-accent" />
+                    <span>Download CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      if (!user.authenticated) {
+                        window.location.href = `/signup?next=${encodeURIComponent(`/report/${reportId}`)}`;
+                        return;
+                      }
+                      handleExportJson();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-stage flex items-center gap-2 cursor-pointer"
+                  >
+                    <Code2 className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Download JSON</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <ThemeToggleButton isDark={isDark} onToggle={toggleTheme} size="sm" />
             <OpenSiteNavigatorButton variant="dark" label="All Pages" />
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Branded Report Header */}
-      <header className="bg-card border-b border-line text-ink">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-3 min-h-[5rem] flex flex-wrap items-center justify-between gap-3">
+      {/* Branded Report Header (only visible on white-label agency previews or when printing) */}
+      <div className={`${whiteLabelPreview ? "block" : "hidden print:block"} bg-card border-b border-line text-ink`}>
+        <div className="w-full max-w-[116rem] mx-auto px-4 sm:px-6 py-3 min-h-[4.5rem] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {whiteLabelPreview ? (
               <div className="flex items-center gap-2.5">
@@ -503,10 +535,10 @@ function ReportContent() {
             </a>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* Main Report Container */}
-      <div className="w-full max-w-[1440px] mx-auto px-6 pt-8 space-y-8">
+      <div className="w-full max-w-[116rem] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 space-y-8">
         {previewLocked && (
           <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">

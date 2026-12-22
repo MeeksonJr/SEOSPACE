@@ -196,7 +196,7 @@ ${bodyHtml}
 export default function ArticlePreviewPage() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const params = useParams();
-  const rawId = typeof params?.id === "string" ? params.id : "art-voiceone-guide";
+  const rawId = typeof params?.id === "string" ? params.id : "";
 
   const [article, setArticle] = useState<ArticleDraft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -221,9 +221,8 @@ export default function ArticlePreviewPage() {
         const foundSynced = synced.articles.find((a) => a.id === rawId);
         if (foundSynced) {
           setArticle(foundSynced);
-        } else if (!foundLocal && synced.articles.length > 0) {
-          setArticle(synced.articles[0]);
         }
+        // Do NOT fall back to another article or spin forever
         setLoading(false);
       }
     };
