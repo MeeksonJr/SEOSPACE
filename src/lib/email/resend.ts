@@ -28,17 +28,23 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
   <title>${escapeHtml(title)}</title>
 </head>
 <body style="margin:0;padding:0;background:#efece4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141413;">
-  <div style="max-width:600px;margin:28px auto;background:#faf8f3;border:1px solid #d3cec1;border-radius:20px;overflow:hidden;">
-    <div style="background:#101011;padding:20px 28px;color:#f3f0e8;">
-      <span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">seospace<span style="color:#ff4d14;">+</span></span>
-    </div>
-    <div style="padding:28px;">
-      ${bodyHtml}
-    </div>
-    <div style="padding:16px 28px;border-top:1px solid #d3cec1;font-size:11px;color:#58544c;">
-      Sent by Seospace AI • <a href="https://seospace.pro" style="color:#ff4d14;text-decoration:none;">seospace.pro</a> • <a href="https://seospace.pro/legal/privacy" style="color:#58544c;">Privacy</a>
-    </div>
-  </div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#efece4;padding:24px 16px;">
+    <tr>
+      <td align="center">
+        <div style="width:100%;max-width:680px;margin:0 auto;background:#faf8f3;border:1px solid #d3cec1;border-radius:20px;overflow:hidden;text-align:left;">
+          <div style="background:#101011;padding:20px 32px;color:#f3f0e8;">
+            <span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">seospace<span style="color:#ff4d14;">+</span></span>
+          </div>
+          <div style="padding:32px;">
+            ${bodyHtml}
+          </div>
+          <div style="padding:16px 32px;border-top:1px solid #d3cec1;font-size:11px;color:#58544c;">
+            Sent by Seospace AI • <a href="https://seospace.pro" style="color:#ff4d14;text-decoration:none;">seospace.pro</a> • <a href="https://seospace.pro/legal/privacy" style="color:#58544c;">Privacy</a>
+          </div>
+        </div>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }

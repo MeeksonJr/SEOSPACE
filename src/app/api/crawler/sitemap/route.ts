@@ -401,7 +401,16 @@ export async function POST(req: NextRequest) {
                 ok200++;
                 const html = await pageRes.text();
                 const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-                title = titleMatch ? titleMatch[1].trim() : null;
+                title = titleMatch
+                  ? titleMatch[1]
+                      .trim()
+                      .replace(/&amp;/g, "&")
+                      .replace(/&quot;/g, '"')
+                      .replace(/&#39;|&apos;/g, "'")
+                      .replace(/&lt;/g, "<")
+                      .replace(/&gt;/g, ">")
+                      .replace(/&nbsp;/g, " ")
+                  : null;
                 if (!title) {
                   missingTitles++;
                   issues.push("Missing document title tag");

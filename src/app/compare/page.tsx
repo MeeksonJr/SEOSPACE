@@ -15,7 +15,7 @@ function CompareContent() {
   const { isDark, toggleTheme } = usePublicTheme(false);
   const searchParams = useSearchParams();
   const initialPrimary =
-    searchParams.get("primary") || "https://voice-one.com/services/";
+    searchParams.get("primary") || "https://linear.app";
   const initialCompetitor =
     searchParams.get("competitor") || "https://stripe.com";
 
@@ -23,7 +23,7 @@ function CompareContent() {
   const [competitorInput, setCompetitorInput] = useState(initialCompetitor);
 
   const [primaryReport, setPrimaryReport] = useState<AuditReport>(
-    SAMPLE_AUDITS["voice-one-com"]
+    SAMPLE_AUDITS["linear-app"] || SAMPLE_AUDITS["stripe-com"]
   );
   const [competitorReport, setCompetitorReport] = useState<AuditReport>(
     SAMPLE_AUDITS["stripe-com"]
@@ -192,13 +192,13 @@ function CompareContent() {
               <button
                 type="button"
                 onClick={() => {
-                  setPrimaryInput("https://voice-one.com/services/");
+                  setPrimaryInput("https://linear.app");
                   setCompetitorInput("https://stripe.com");
-                  runComparison("https://voice-one.com/services/", "https://stripe.com", false);
+                  runComparison("https://linear.app", "https://stripe.com", false);
                 }}
                 className="px-3 py-1.5 rounded-full border border-line bg-card hover:bg-ink hover:text-paper transition cursor-pointer font-mono text-[0.72rem]"
               >
-                voice-one.com vs stripe.com
+                linear.app vs stripe.com
               </button>
               <button
                 type="button"

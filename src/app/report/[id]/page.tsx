@@ -486,8 +486,8 @@ function ReportContent() {
         </div>
       </header>
 
-      {/* Branded Report Header (only visible on white-label agency previews or when printing) */}
-      <div className={`${whiteLabelPreview ? "block" : "hidden print:block"} bg-card border-b border-line text-ink`}>
+      {/* Branded Report Header (only visible when white-label agency name is configured, or when printing) */}
+      <div className={`${whiteLabelPreview && whiteLabel.agencyName?.trim() ? "block" : "hidden print:block"} bg-card border-b border-line text-ink`}>
         <div className="w-full max-w-[116rem] mx-auto px-4 sm:px-6 py-3 min-h-[4.5rem] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {whiteLabelPreview ? (
