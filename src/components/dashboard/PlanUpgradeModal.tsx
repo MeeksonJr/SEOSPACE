@@ -14,6 +14,7 @@ interface PlanUpgradeModalProps {
   reason?: "audit_limit" | "feature_locked";
   lockedFeatureName?: string;
   targetPlan?: "pro" | "agency";
+  isTrial?: boolean;
 }
 
 export function PlanUpgradeModal({
@@ -25,6 +26,7 @@ export function PlanUpgradeModal({
   reason = "audit_limit",
   lockedFeatureName,
   targetPlan = "pro",
+  isTrial = false,
 }: PlanUpgradeModalProps) {
   const [loadingPlan, setLoadingPlan] = useState<"pro" | "agency" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -147,21 +149,31 @@ export function PlanUpgradeModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={loadingPlan !== null}
-              onClick={() => handleCheckout("pro")}
-              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-cobalt hover:opacity-95 disabled:opacity-60 text-white font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
-            >
-              {loadingPlan === "pro" ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <>
-                  <span>Upgrade to Pro (${proPlan.monthlyPrice}/mo)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              )}
-            </button>
+            {!isTrial && (currentPlan === "pro" || currentPlan === "agency") ? (
+              <div className="mt-5 w-full py-2.5 px-4 rounded-xl bg-stage border border-line text-mute font-bold text-xs text-center">
+                {currentPlan === "pro" ? "Current Plan" : "Included in Agency"}
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={loadingPlan !== null}
+                onClick={() => handleCheckout("pro")}
+                className="mt-5 w-full py-2.5 px-4 rounded-xl bg-cobalt hover:opacity-95 disabled:opacity-60 text-white font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
+              >
+                {loadingPlan === "pro" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <span>
+                      {isTrial && currentPlan === "pro"
+                        ? `Subscribe Pro ($${proPlan.monthlyPrice}/mo)`
+                        : `Upgrade to Pro ($${proPlan.monthlyPrice}/mo)`}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Agency Plan Card */}
@@ -212,21 +224,31 @@ export function PlanUpgradeModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={loadingPlan !== null}
-              onClick={() => handleCheckout("agency")}
-              className="mt-5 w-full py-2.5 px-4 rounded-xl bg-accent hover:opacity-90 disabled:opacity-60 text-[#141413] font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
-            >
-              {loadingPlan === "agency" ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <>
-                  <span>Unlock Agency (${agencyPlan.monthlyPrice}/mo)</span>
-                  <Sparkles className="w-3.5 h-3.5" />
-                </>
-              )}
-            </button>
+            {!isTrial && currentPlan === "agency" ? (
+              <div className="mt-5 w-full py-2.5 px-4 rounded-xl bg-stage border border-line text-mute font-bold text-xs text-center">
+                Current Plan
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={loadingPlan !== null}
+                onClick={() => handleCheckout("agency")}
+                className="mt-5 w-full py-2.5 px-4 rounded-xl bg-accent hover:opacity-90 disabled:opacity-60 text-[#141413] font-bold text-xs text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer"
+              >
+                {loadingPlan === "agency" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <span>
+                      {isTrial && currentPlan === "agency"
+                        ? `Subscribe Agency ($${agencyPlan.monthlyPrice}/mo)`
+                        : `Unlock Agency ($${agencyPlan.monthlyPrice}/mo)`}
+                    </span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 

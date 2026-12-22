@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
-import { getSessionFromRequest } from "@/lib/auth/session";
+import { getSessionFromRequest, getUserByEmail } from "@/lib/auth/session";
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +26,36 @@ export async function POST(req: NextRequest) {
         { error: "Invalid subscription plan selected." },
         { status: 400 }
       );
+    }
+
+    // Prevent duplicate subscriptions for users already on this paid plan (allow trial users to convert)
+    const userRecord = getUserByEmail(session.email);
+    const hasActiveTrial = Boolean(
+      userRecord?.trialCode &&
+        userRecord?.trialEndsAt &&
+        new Date(userRecord.trialEndsAt).getTime() > Date.now()
+    );
+    const activePlan = userRecord?.plan || session.plan;
+    if (!hasActiveTrial && activePlan) {
+      if (activePlan === selectedPlan.id) {
+        return NextResponse.json(
+          {
+            error: `You are already subscribed to the ${selectedPlan.name} plan.`,
+            code: "ALREADY_SUBSCRIBED",
+          },
+          { status: 409 }
+        );
+      }
+      if (activePlan === "agency" && selectedPlan.id === "pro") {
+        return NextResponse.json(
+          {
+            error:
+              "You are already on the Agency White-Label plan, which includes all Professional features.",
+            code: "HIGHER_PLAN_ACTIVE",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const isAnnual = billingCycle === "annual";

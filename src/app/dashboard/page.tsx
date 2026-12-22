@@ -3812,35 +3812,63 @@ function DashboardContent() {
                     </div>
                   </div>
 
-                  {plan.monthlyPrice === 0 ? (
-                    <div className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center block shadow-xs bg-stage border border-line text-ink">
-                      {user.plan === "starter" ? "Current Plan (Free)" : "Starter Plan"}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={billingLoadingPlan !== null}
-                      onClick={async () => {
-                        setBillingError(null);
-                        setBillingLoadingPlan(plan.id as "pro" | "agency");
-                        const res = await startStripeCheckout(
-                          plan.id as "pro" | "agency",
-                          "monthly"
-                        );
-                        if (!res.ok) {
-                          setBillingError(res.error || "Unable to start Stripe checkout.");
-                          setBillingLoadingPlan(null);
-                        }
-                      }}
-                      className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs bg-accent text-[#141413] hover:opacity-90 disabled:opacity-60 cursor-pointer"
-                    >
-                      {billingLoadingPlan === plan.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <span>Subscribe via Stripe (${plan.monthlyPrice}/mo) ↗</span>
-                      )}
-                    </button>
-                  )}
+                  {(() => {
+                    const isActiveTrial = Boolean(
+                      user.trialCode &&
+                        user.trialEndsAt &&
+                        new Date(user.trialEndsAt).getTime() > Date.now()
+                    );
+                    if (plan.monthlyPrice === 0) {
+                      return (
+                        <div className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center block shadow-xs bg-stage border border-line text-ink">
+                          {user.plan === "starter" ? "Current Plan (Free)" : "Starter Plan"}
+                        </div>
+                      );
+                    }
+                    if (!isActiveTrial && user.plan === plan.id) {
+                      return (
+                        <div className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center block shadow-xs bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+                          ✓ Current Plan
+                        </div>
+                      );
+                    }
+                    if (!isActiveTrial && user.plan === "agency" && plan.id === "pro") {
+                      return (
+                        <div className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center block shadow-xs bg-stage border border-line text-mute">
+                          Included in Agency
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        disabled={billingLoadingPlan !== null}
+                        onClick={async () => {
+                          setBillingError(null);
+                          setBillingLoadingPlan(plan.id as "pro" | "agency");
+                          const res = await startStripeCheckout(
+                            plan.id as "pro" | "agency",
+                            "monthly"
+                          );
+                          if (!res.ok) {
+                            setBillingError(res.error || "Unable to start Stripe checkout.");
+                            setBillingLoadingPlan(null);
+                          }
+                        }}
+                        className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 transition shadow-xs bg-accent text-[#141413] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                      >
+                        {billingLoadingPlan === plan.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <span>
+                            {isActiveTrial && user.plan === plan.id
+                              ? `Keep ${plan.name} ($${plan.monthlyPrice}/mo) ↗`
+                              : `Subscribe via Stripe ($${plan.monthlyPrice}/mo) ↗`}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })()}
                 </div>
               ))}
             </div>
@@ -3867,6 +3895,11 @@ function DashboardContent() {
           lockedFeatureName={upgradeModalConfig.lockedFeatureName}
           targetPlan={upgradeModalConfig.targetPlan}
           currentPlan={user.plan}
+          isTrial={Boolean(
+            user.trialCode &&
+              user.trialEndsAt &&
+              new Date(user.trialEndsAt).getTime() > Date.now()
+          )}
           creditsUsed={user.creditsUsed || 0}
           creditsLimit={user.creditsLimit || (user.plan === "pro" ? 100 : 3)}
         />
