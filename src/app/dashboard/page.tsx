@@ -93,6 +93,7 @@ import { EmbeddedToolsPanel } from "@/components/dashboard/EmbeddedToolsPanel";
 import { EmbeddedDocsPanel } from "@/components/dashboard/EmbeddedDocsPanel";
 import { EmbeddedEmailsPanel } from "@/components/dashboard/EmbeddedEmailsPanel";
 import { EmbeddedTeamPanel } from "@/components/dashboard/EmbeddedTeamPanel";
+import { EmbeddedAnalyticsPanel } from "@/components/dashboard/EmbeddedAnalyticsPanel";
 import {
   WorkspaceSidebar,
   WorkspaceTab,
@@ -328,6 +329,7 @@ function DashboardContent() {
         "crawler",
         "geo",
         "serp",
+        "analytics",
         "editor",
         "compare",
         "tools",
@@ -1057,6 +1059,8 @@ function DashboardContent() {
                 ? "Emails & Deliveries"
                 : activeTab === "team"
                 ? "Team & Seats"
+                : activeTab === "analytics"
+                ? "Search Console & GA4"
                 : "Subscription & Stripe Billing"}
             </span>
           </div>
@@ -3721,6 +3725,15 @@ function DashboardContent() {
 
         {activeTab === "emails" && <EmbeddedEmailsPanel />}
         {activeTab === "team" && <EmbeddedTeamPanel />}
+        {activeTab === "analytics" && (
+          <EmbeddedAnalyticsPanel
+            onDraftArticle={(kw) => {
+              setFocusKeyword(kw);
+              setEditorViewMode("write");
+              handleSelectTab("editor");
+            }}
+          />
+        )}
 
         {/* ============================================================
             TAB 5: BILLING & LIVE STRIPE CHECKOUT

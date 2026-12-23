@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import {
+  BarChart3,
   BookOpen,
   Code,
   CreditCard,
@@ -28,6 +29,7 @@ export type WorkspaceTab =
   | "crawler"
   | "geo"
   | "serp"
+  | "analytics"
   | "editor"
   | "compare"
   | "tools"
@@ -99,6 +101,7 @@ export function WorkspaceSidebar({
         { id: "crawler", label: "Sitemap Crawler", icon: Layers },
         { id: "geo", label: "GEO AI Visibility", icon: Sparkles },
         { id: "serp", label: `SERP & Keywords (${serpCount})`, icon: TrendingUp },
+        { id: "analytics", label: "Search Console & GA4", icon: BarChart3 },
         { id: "editor", label: `AI Articles (${articlesCount})`, icon: BookOpen },
       ],
     },
