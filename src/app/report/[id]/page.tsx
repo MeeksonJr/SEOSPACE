@@ -373,20 +373,35 @@ function ReportContent() {
     return Object.entries(raw);
   }, [report.metadata]);
 
+  function getClientPortalUrl() {
+    const slug =
+      whiteLabel.agencySlug ||
+      (whiteLabel.agencyName || "agency")
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "") ||
+      "agency";
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://www.seospace.pro";
+    return `${origin}/p/${encodeURIComponent(slug)}/${encodeURIComponent(
+      report.id
+    )}`;
+  }
+
   function handleCopyShareLink() {
     if (typeof window === "undefined") return;
     try {
-      const url = new URL(window.location.href);
       if (whiteLabelPreview) {
-        url.searchParams.set("whitelabel", "1");
-        if (whiteLabel.agencyName) url.searchParams.set("agency", whiteLabel.agencyName);
-        if (whiteLabel.primaryColor) url.searchParams.set("color", whiteLabel.primaryColor);
+        navigator.clipboard.writeText(getClientPortalUrl());
       } else {
+        const url = new URL(window.location.href);
         url.searchParams.delete("whitelabel");
         url.searchParams.delete("agency");
         url.searchParams.delete("color");
+        navigator.clipboard.writeText(url.toString());
       }
-      navigator.clipboard.writeText(url.toString());
     } catch {
       navigator.clipboard.writeText(window.location.href);
     }
@@ -406,6 +421,14 @@ function ReportContent() {
     setEmailSending(true);
     setEmailFeedback(null);
     try {
+      const origin =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "https://www.seospace.pro";
+      const targetReportUrl = whiteLabelPreview
+        ? getClientPortalUrl()
+        : `${origin}/report/${encodeURIComponent(report.id)}`;
+
       const res = await fetch("/api/email/send-report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -414,14 +437,16 @@ function ReportContent() {
           domain: report.domain,
           score: report.overallScore,
           letterGrade: report.letterGrade,
-          reportUrl:
-            typeof window !== "undefined"
-              ? window.location.href
-              : `https://seospace.pro/report/${report.id}`,
+          reportUrl: targetReportUrl,
           agencyName:
             whiteLabelPreview && whiteLabel.agencyName?.trim()
               ? whiteLabel.agencyName.trim()
               : undefined,
+          primaryColor:
+            whiteLabelPreview && whiteLabel.primaryColor
+              ? whiteLabel.primaryColor
+              : undefined,
+          hidePoweredBy: whiteLabelPreview && Boolean(whiteLabel.hidePoweredBy),
         }),
       });
       const data = await res.json();
@@ -775,7 +800,9 @@ function ReportContent() {
                   ? { backgroundColor: whiteLabel.primaryColor }
                   : undefined
               }
-              className="px-4 py-2.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition"
+              className={`px-4 py-2.5 rounded-xl bg-accent text-[#141413] hover:opacity-90 text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition ${
+                whiteLabelPreview && !whiteLabel.ctaText?.trim() ? "no-print" : ""
+              }`}
             >
               <span>
                 {whiteLabelPreview
@@ -971,7 +998,7 @@ function ReportContent() {
         {/* ============================================================
             LIVE EXTRACTED METADATA & DOM INSPECTOR SECTION
            ============================================================ */}
-        <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow space-y-6 text-ink">
+        <div className={`bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow space-y-6 text-ink ${connectedArticles.length === 0 ? "no-print" : ""}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-accent">
@@ -1190,7 +1217,7 @@ function ReportContent() {
         {/* ============================================================
             CONNECTED AI ARTICLES & CONTENT FIXES FOR THIS DOMAIN
            ============================================================ */}
-        <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow space-y-6 text-ink">
+        <div className={`bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow space-y-6 text-ink ${connectedArticles.length === 0 ? "no-print" : ""}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-accent">
@@ -1315,7 +1342,7 @@ function ReportContent() {
         </div>
 
         {/* 1-Click AI & GEO Code Patches */}
-        <div className="bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow text-ink space-y-6">
+        <div className="no-print bg-card rounded-3xl border border-line p-6 sm:p-8 sp-card-shadow text-ink space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
             <div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 mb-1.5">
@@ -1677,7 +1704,7 @@ export const metadata: Metadata = {
               {filteredChecks.map((chk) => (
                 <div
                   key={chk.id}
-                  className="p-4 rounded-2xl border border-line bg-stage space-y-3 text-ink"
+                  className="print-avoid-break p-4 rounded-2xl border border-line bg-stage space-y-3 text-ink"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -1889,7 +1916,14 @@ export const metadata: Metadata = {
             </div>
             <p className="text-xs text-mute leading-relaxed">
               Send a branded summary of <strong>{report.domain}</strong> (
-              <strong>{report.overallScore}/100</strong>) with a direct report link via Seospace Resend.
+              <strong>{report.overallScore}/100</strong>) via Seospace Resend.{" "}
+              {whiteLabelPreview ? (
+                <span className="text-accent font-semibold">
+                  White-Label ON — recipient receives your branded Client Portal link (no login required).
+                </span>
+              ) : (
+                <span>Recipient receives the direct interactive report link.</span>
+              )}
             </p>
             <form onSubmit={handleSendReportEmail} className="space-y-3">
               <div>

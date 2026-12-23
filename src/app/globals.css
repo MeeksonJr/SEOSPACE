@@ -207,12 +207,16 @@ html:not(.sp-js) [data-reveal] { opacity: 1; transform: none; }
 .font-editorial { font-family: var(--f-display), sans-serif; }
 
 @media print {
+  @page {
+    margin: 12mm;
+    size: auto;
+  }
   .no-print, .sp-progress { display: none !important; }
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  html, body {
+  html, body, .sp-page, .bg-paper {
     background: #ffffff !important;
     color: #121214 !important;
   }
@@ -241,8 +245,14 @@ html:not(.sp-js) [data-reveal] { opacity: 1; transform: none; }
   .sp-card-shadow {
     box-shadow: none !important;
   }
-  /* Avoid breaking audit cards across printed page boundaries */
-  .break-inside-avoid, [class*="rounded-3xl"], [class*="rounded-2xl"] {
+  pre {
+    overflow: visible !important;
+    max-height: none !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+  }
+  /* Only prevent breaking individual small cards, never whole multi-page sections */
+  .break-inside-avoid, .print-avoid-break {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }

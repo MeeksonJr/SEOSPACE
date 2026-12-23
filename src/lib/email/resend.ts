@@ -22,7 +22,18 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function wrapEmailLayout(title: string, bodyHtml: string): string {
+function wrapEmailLayout(
+  title: string,
+  bodyHtml: string,
+  options?: { brandLabel?: string; hidePoweredBy?: boolean }
+): string {
+  const brandHtml = options?.brandLabel
+    ? `<span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(options.brandLabel)}</span>`
+    : `<span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">seospace<span style="color:#ff4d14;">+</span></span>`;
+  const footerHtml = options?.hidePoweredBy
+    ? `Prepared by ${escapeHtml(options.brandLabel || "Your Agency")}`
+    : `Sent by Seospace AI • <a href="https://seospace.pro" style="color:#ff4d14;text-decoration:none;">seospace.pro</a> • <a href="https://seospace.pro/legal/privacy" style="color:#58544c;">Privacy</a>`;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -35,13 +46,13 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
       <td align="center">
         <div style="width:100%;max-width:680px;margin:0 auto;background:#faf8f3;border:1px solid #d3cec1;border-radius:20px;overflow:hidden;text-align:left;">
           <div style="background:#101011;padding:20px 32px;color:#f3f0e8;">
-            <span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;">seospace<span style="color:#ff4d14;">+</span></span>
+            ${brandHtml}
           </div>
           <div style="padding:32px;">
             ${bodyHtml}
           </div>
           <div style="padding:16px 32px;border-top:1px solid #d3cec1;font-size:11px;color:#58544c;">
-            Sent by Seospace AI • <a href="https://seospace.pro" style="color:#ff4d14;text-decoration:none;">seospace.pro</a> • <a href="https://seospace.pro/legal/privacy" style="color:#58544c;">Privacy</a>
+            ${footerHtml}
           </div>
         </div>
       </td>
@@ -171,11 +182,17 @@ export async function sendAuditReportEmail(params: {
   letterGrade: string;
   reportUrl: string;
   agencyName?: string;
+  primaryColor?: string;
+  hidePoweredBy?: boolean;
   ownerId?: string;
 }): Promise<SendEmailResult> {
   const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
   const safeDomain = escapeHtml(params.domain);
   const safeUrl = escapeHtml(params.reportUrl);
+  const btnColor = escapeHtml(params.primaryColor || "#ff4d14");
+  const ctaLabel = params.agencyName
+    ? "Open Branded Client Portal →"
+    : "View Full Interactive Report →";
 
   const html = wrapEmailLayout(
     `SEO Audit Report: ${params.domain}`,
@@ -188,10 +205,14 @@ export async function sendAuditReportEmail(params: {
        <div style="font-size:12px;font-family:monospace;color:#58544c;margin-top:4px;">Grade ${escapeHtml(params.letterGrade)}</div>
      </div>
      <p style="margin:24px 0;">
-       <a href="${safeUrl}" style="display:inline-block;background:#ff4d14;color:#141413;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
-         View Full Interactive Report →
+       <a href="${safeUrl}" style="display:inline-block;background:${btnColor};color:#ffffff;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         ${ctaLabel}
        </a>
-     </p>`
+     </p>`,
+    {
+      brandLabel: params.hidePoweredBy ? params.agencyName : undefined,
+      hidePoweredBy: params.hidePoweredBy,
+    }
   );
 
   return sendResendEmail({

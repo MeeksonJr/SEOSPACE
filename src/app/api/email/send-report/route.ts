@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
       typeof body.letterGrade === "string" ? body.letterGrade.trim() : "B";
     const agencyName =
       typeof body.agencyName === "string" ? body.agencyName.trim() : undefined;
+    const primaryColor =
+      typeof body.primaryColor === "string" ? body.primaryColor.trim() : undefined;
+    const hidePoweredBy = Boolean(body.hidePoweredBy);
 
     if (!to || !to.includes("@")) {
       return NextResponse.json(
@@ -44,6 +47,8 @@ export async function POST(req: NextRequest) {
       letterGrade,
       reportUrl,
       agencyName,
+      primaryColor,
+      hidePoweredBy,
       ownerId: session.sub,
     });
 
