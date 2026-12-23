@@ -440,3 +440,86 @@ export async function sendRegressionAlertEmail(params: {
     relatedSlug: params.domain,
   });
 }
+
+export async function sendTeamInviteEmail(params: {
+  to: string;
+  inviterName: string;
+  agencyName?: string;
+  role: string;
+  inviteUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const senderLabel = escapeHtml(params.agencyName || "Seospace AI");
+  const safeInviter = escapeHtml(params.inviterName || "Your teammate");
+  const safeRole = escapeHtml(params.role || "strategist");
+  const safeUrl = escapeHtml(params.inviteUrl);
+
+  const html = wrapEmailLayout(
+    `Invitation to join ${params.agencyName || "Seospace AI"}`,
+    `<h1 style="margin:0 0 12px;font-size:22px;color:#141413;">You&apos;re invited to ${senderLabel}</h1>
+     <p style="font-size:14px;line-height:1.6;color:#58544c;margin:0 0 16px;">
+       <strong>${safeInviter}</strong> invited you to join their Seospace workspace as a <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#e4e0d5;font-family:monospace;font-size:12px;font-weight:700;color:#141413;">${safeRole}</span>.
+     </p>
+     <p style="margin:24px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#ff4d14;color:#ffffff;font-weight:700;font-size:13px;padding:12px 22px;border-radius:999px;text-decoration:none;">
+         Accept Workspace Invite →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `${senderLabel}: ${params.inviterName} invited you to collaborate`,
+    html,
+    ownerId: params.ownerId,
+    templateType: "team_invite",
+    relatedSlug: params.to,
+  });
+}
+
+export async function sendTaskCommentNotificationEmail(params: {
+  to: string;
+  domain: string;
+  taskTitle: string;
+  authorName: string;
+  commentBody: string;
+  approved: boolean;
+  reportUrl: string;
+  ownerId?: string;
+}): Promise<SendEmailResult> {
+  const safeDomain = escapeHtml(params.domain);
+  const safeTask = escapeHtml(params.taskTitle);
+  const safeAuthor = escapeHtml(params.authorName);
+  const safeBody = escapeHtml(params.commentBody);
+  const safeUrl = escapeHtml(params.reportUrl);
+
+  const badge = params.approved
+    ? `<div style="display:inline-block;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;margin-bottom:12px;">✓ Client Approved Deliverable</div>`
+    : "";
+
+  const html = wrapEmailLayout(
+    `Client Feedback on ${params.domain}`,
+    `${badge}
+     <h1 style="margin:0 0 10px;font-size:20px;color:#141413;">${safeAuthor} commented on ${safeDomain}</h1>
+     <p style="font-size:12px;font-family:monospace;color:#58544c;margin:0 0 12px;">
+       Task: <strong>${safeTask}</strong>
+     </p>
+     <div style="background:#e4e0d5;border:1px solid #d3cec1;border-radius:14px;padding:14px;font-size:13px;line-height:1.5;color:#141413;margin-bottom:20px;">
+       &ldquo;${safeBody}&rdquo;
+     </div>
+     <p style="margin:20px 0;">
+       <a href="${safeUrl}" style="display:inline-block;background:#141413;color:#f3f0e8;font-weight:700;font-size:13px;padding:10px 20px;border-radius:999px;text-decoration:none;">
+         View &amp; Reply on Report →
+       </a>
+     </p>`
+  );
+
+  return sendResendEmail({
+    to: params.to,
+    subject: `${params.approved ? "✓ Approved: " : "New Client Comment: "}${params.domain} — ${params.authorName}`,
+    html,
+    ownerId: params.ownerId,
+    templateType: "task_comment",
+    relatedSlug: params.domain,
+  });
+}

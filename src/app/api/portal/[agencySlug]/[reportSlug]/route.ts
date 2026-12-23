@@ -13,6 +13,7 @@ export async function GET(
   let report: Record<string, unknown> | null = null;
   let snapshots: unknown[] = [];
   let tasks: unknown[] = [];
+  let comments: unknown[] = [];
 
   if (supabase) {
     const { data: agencyBySlug } = await supabase
@@ -54,7 +55,7 @@ export async function GET(
 
     const targetAuditId = String(auditRow?.id || reportSlug);
 
-    const [snapsRes, tasksRes] = await Promise.all([
+    const [snapsRes, tasksRes, commentsRes] = await Promise.all([
       supabase
         .from("audit_snapshots")
         .select("*")
@@ -67,10 +68,17 @@ export async function GET(
         .eq("audit_id", targetAuditId)
         .order("created_at", { ascending: false })
         .limit(25),
+      supabase
+        .from("task_comments")
+        .select("*")
+        .eq("audit_id", targetAuditId)
+        .order("created_at", { ascending: true })
+        .limit(100),
     ]);
 
     snapshots = snapsRes.data || [];
     tasks = tasksRes.data || [];
+    comments = commentsRes.data || [];
   }
 
   if (!report) {
@@ -101,5 +109,6 @@ export async function GET(
     report,
     snapshots,
     tasks,
+    comments,
   });
 }

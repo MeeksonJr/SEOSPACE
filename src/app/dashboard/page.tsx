@@ -92,6 +92,7 @@ import { EmbeddedComparePanel } from "@/components/dashboard/EmbeddedComparePane
 import { EmbeddedToolsPanel } from "@/components/dashboard/EmbeddedToolsPanel";
 import { EmbeddedDocsPanel } from "@/components/dashboard/EmbeddedDocsPanel";
 import { EmbeddedEmailsPanel } from "@/components/dashboard/EmbeddedEmailsPanel";
+import { EmbeddedTeamPanel } from "@/components/dashboard/EmbeddedTeamPanel";
 import {
   WorkspaceSidebar,
   WorkspaceTab,
@@ -293,6 +294,7 @@ function DashboardContent() {
         "whitelabel",
         "widget",
         "emails",
+        "team",
         "billing",
       ].includes(
         tabParam
@@ -1012,6 +1014,8 @@ function DashboardContent() {
                 ? "Lead Capture CRM"
                 : activeTab === "emails"
                 ? "Emails & Deliveries"
+                : activeTab === "team"
+                ? "Team & Seats"
                 : "Subscription & Stripe Billing"}
             </span>
           </div>
@@ -3617,6 +3621,7 @@ function DashboardContent() {
         )}
 
         {activeTab === "emails" && <EmbeddedEmailsPanel />}
+        {activeTab === "team" && <EmbeddedTeamPanel />}
 
         {/* ============================================================
             TAB 5: BILLING & LIVE STRIPE CHECKOUT

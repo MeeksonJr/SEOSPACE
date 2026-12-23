@@ -27,6 +27,16 @@ interface PortalTask {
   status: "todo" | "in_progress" | "done";
 }
 
+interface PortalComment {
+  id: string;
+  task_id: string;
+  author_name: string;
+  author_role: string;
+  body: string;
+  approved: boolean;
+  created_at: string;
+}
+
 interface PortalAgency {
   agency_name: string;
   agency_slug?: string;
@@ -65,6 +75,39 @@ export default function BrandedClientPortalPage() {
   const [report, setReport] = useState<PortalReport | null>(null);
   const [snapshots, setSnapshots] = useState<PortalSnapshot[]>([]);
   const [tasks, setTasks] = useState<PortalTask[]>([]);
+  const [comments, setComments] = useState<PortalComment[]>([]);
+  const [activeCommentTaskId, setActiveCommentTaskId] = useState<string | null>(null);
+  const [commentAuthor, setCommentAuthor] = useState("");
+  const [commentBody, setCommentBody] = useState("");
+  const [commentApproved, setCommentApproved] = useState(false);
+  const [postingComment, setPostingComment] = useState(false);
+
+  async function handlePostClientComment(taskId: string) {
+    if (!report || !commentAuthor.trim() || !commentBody.trim()) return;
+    setPostingComment(true);
+    try {
+      const res = await fetch("/api/tasks/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskId,
+          auditId: report.id,
+          authorName: commentAuthor.trim(),
+          body: commentBody.trim(),
+          approved: commentApproved,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.comment) {
+        setComments((prev) => [...prev, data.comment]);
+        setCommentBody("");
+        setCommentApproved(false);
+        setActiveCommentTaskId(null);
+      }
+    } finally {
+      setPostingComment(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -83,6 +126,7 @@ export default function BrandedClientPortalPage() {
           setReport(data.report);
           setSnapshots(Array.isArray(data.snapshots) ? data.snapshots : []);
           setTasks(Array.isArray(data.tasks) ? data.tasks : []);
+          setComments(Array.isArray(data.comments) ? data.comments : []);
         }
       } catch {
         if (active) setError("Unable to load client portal.");
@@ -308,33 +352,118 @@ export default function BrandedClientPortalPage() {
             </p>
           ) : (
             <div className="divide-y divide-[#d3cec1]">
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="py-3 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {task.status === "done" ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    ) : task.status === "in_progress" ? (
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-[#58544c] shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[#141413] truncate">
-                        {task.title}
+              {tasks.map((task) => {
+                const taskComments = comments.filter((c) => c.task_id === task.id);
+                const isApproved = taskComments.some((c) => c.approved);
+                const isFormOpen = activeCommentTaskId === task.id;
+                return (
+                  <div key={task.id} className="py-3 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {task.status === "done" ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : task.status === "in_progress" ? (
+                          <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-[#58544c] shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#141413] truncate">
+                            {task.title}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#58544c]">
+                            {task.pillar} • {task.severity}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[10px] font-mono text-[#58544c]">
-                        {task.pillar} • {task.severity}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isApproved && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-mono text-[10px] font-bold">
+                            ✓ Client Approved
+                          </span>
+                        )}
+                        <span className="px-2.5 py-0.5 rounded-full border border-[#d3cec1] bg-white font-mono text-[10px] uppercase">
+                          {task.status.replace("_", " ")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveCommentTaskId(isFormOpen ? null : task.id)
+                          }
+                          className="px-2.5 py-0.5 rounded-full border border-[#d3cec1] bg-[#e4e0d5] hover:bg-white font-semibold text-[10px] cursor-pointer print:hidden"
+                        >
+                          {isFormOpen ? "Cancel" : "Comment / Approve"}
+                        </button>
                       </div>
                     </div>
+
+                    {taskComments.length > 0 && (
+                      <div className="pl-6 space-y-1.5">
+                        {taskComments.map((c) => (
+                          <div
+                            key={c.id}
+                            className="p-2.5 rounded-xl bg-white border border-[#d3cec1] text-[11px] space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-[#141413]">
+                                {c.author_name}{" "}
+                                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#e4e0d5] text-[#58544c]">
+                                  {c.author_role}
+                                </span>
+                              </span>
+                              <span className="text-[10px] font-mono text-[#58544c]">
+                                {new Date(c.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <div className="text-[#58544c]">{c.body}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {isFormOpen && (
+                      <div className="pl-6 p-3 rounded-2xl bg-white border border-[#d3cec1] space-y-2.5 print:hidden">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={commentAuthor}
+                            onChange={(e) => setCommentAuthor(e.target.value)}
+                            placeholder="Your Name (e.g. Sarah, Client)"
+                            className="px-3 py-1.5 rounded-xl border border-[#d3cec1] bg-[#faf8f3] text-xs focus:outline-none"
+                          />
+                          <label className="flex items-center gap-2 text-xs font-semibold text-[#141413] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={commentApproved}
+                              onChange={(e) => setCommentApproved(e.target.checked)}
+                              className="w-4 h-4 accent-[#ff4d14]"
+                            />
+                            <span>Approve this deliverable</span>
+                          </label>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={commentBody}
+                          onChange={(e) => setCommentBody(e.target.value)}
+                          placeholder="Leave feedback or approval notes for the agency..."
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#d3cec1] bg-[#faf8f3] text-xs focus:outline-none"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            disabled={postingComment || !commentAuthor.trim() || !commentBody.trim()}
+                            onClick={() => handlePostClientComment(task.id)}
+                            style={{ backgroundColor: primaryColor }}
+                            className="px-3.5 py-1.5 rounded-full text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {postingComment ? "Posting..." : "Post Feedback"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full border border-[#d3cec1] bg-white font-mono text-[10px] uppercase shrink-0">
-                    {task.status.replace("_", " ")}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

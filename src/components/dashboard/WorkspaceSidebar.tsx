@@ -33,6 +33,7 @@ export type WorkspaceTab =
   | "tools"
   | "docs"
   | "whitelabel"
+  | "team"
   | "widget"
   | "emails"
   | "billing";
@@ -113,6 +114,7 @@ export function WorkspaceSidebar({
       heading: "Agency & Billing",
       items: [
         { id: "whitelabel", label: "White-Label & BYOK", icon: Palette },
+        { id: "team", label: "Team & Seats", icon: Users },
         { id: "widget", label: `Lead CRM (${leadsCount})`, icon: Users },
         { id: "emails", label: "Emails & Deliveries", icon: Mail },
         { id: "billing", label: "Billing & Plans", icon: CreditCard },

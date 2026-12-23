@@ -107,16 +107,61 @@ function ReportContent() {
     }>
   >([]);
   const [generatingTasks, setGeneratingTasks] = useState(false);
+  const [taskComments, setTaskComments] = useState<
+    Array<{
+      id: string;
+      task_id: string;
+      author_name: string;
+      author_role: string;
+      body: string;
+      approved: boolean;
+      created_at: string;
+    }>
+  >([]);
+  const [replyTaskId, setReplyTaskId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [postingReply, setPostingReply] = useState(false);
 
   useEffect(() => {
     if (!user.authenticated || !reportId) return;
-    fetch(`/api/tasks?auditId=${encodeURIComponent(reportId)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (Array.isArray(d?.tasks)) setActionTasks(d.tasks);
+    Promise.all([
+      fetch(`/api/tasks?auditId=${encodeURIComponent(reportId)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/tasks/comments?auditId=${encodeURIComponent(reportId)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([tasksData, commentsData]) => {
+        if (Array.isArray(tasksData?.tasks)) setActionTasks(tasksData.tasks);
+        if (Array.isArray(commentsData?.comments)) setTaskComments(commentsData.comments);
       })
       .catch(() => {});
   }, [user.authenticated, reportId]);
+
+  async function handlePostAgencyReply(taskId: string) {
+    if (!replyBody.trim()) return;
+    setPostingReply(true);
+    try {
+      const res = await fetch("/api/tasks/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskId,
+          auditId: report.id,
+          authorName: user.name || "Agency Team",
+          body: replyBody.trim(),
+          approved: false,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.comment) {
+        setTaskComments((prev) => [...prev, data.comment]);
+        setReplyBody("");
+        setReplyTaskId(null);
+      }
+    } finally {
+      setPostingReply(false);
+    }
+  }
 
   async function handleGenerateTasksFromChecks() {
     if (!user.authenticated) {
@@ -1830,34 +1875,100 @@ export const metadata: Metadata = {
             </p>
           ) : (
             <div className="divide-y divide-line">
-              {actionTasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="py-2.5 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-ink truncate">
-                      {task.title}
+              {actionTasks.map((task) => {
+                const commentsForTask = taskComments.filter(
+                  (c) => c.task_id === task.id
+                );
+                const clientApproved = commentsForTask.some((c) => c.approved);
+                const isReplying = replyTaskId === task.id;
+                return (
+                  <div key={task.id} className="py-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-ink truncate">
+                          {task.title}
+                        </div>
+                        <div className="text-[10px] font-mono text-mute">
+                          {task.pillar} • {task.severity}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {clientApproved && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-mono text-[10px] font-bold">
+                            ✓ Client Approved
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReplyTaskId(isReplying ? null : task.id)
+                          }
+                          className="px-2.5 py-1 rounded-full border border-line bg-stage text-[10px] font-semibold hover:bg-card cursor-pointer"
+                        >
+                          {isReplying ? "Cancel" : `Notes (${commentsForTask.length})`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCycleTaskStatus(task.id, task.status)}
+                          className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase border cursor-pointer ${
+                            task.status === "done"
+                              ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
+                              : task.status === "in_progress"
+                              ? "bg-amber-500/15 text-amber-600 border-amber-500/30"
+                              : "bg-stage text-mute border-line"
+                          }`}
+                        >
+                          {task.status.replace("_", " ")}
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-[10px] font-mono text-mute">
-                      {task.pillar} • {task.severity}
-                    </div>
+
+                    {commentsForTask.length > 0 && (
+                      <div className="pl-3 space-y-1.5">
+                        {commentsForTask.map((c) => (
+                          <div
+                            key={c.id}
+                            className="p-2.5 rounded-xl bg-stage border border-line text-[11px] space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-ink">
+                                {c.author_name}{" "}
+                                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-card border border-line text-mute">
+                                  {c.author_role}
+                                </span>
+                              </span>
+                              <span className="text-[10px] font-mono text-mute">
+                                {new Date(c.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <div className="text-mute">{c.body}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {isReplying && (
+                      <div className="pl-3 flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={replyBody}
+                          onChange={(e) => setReplyBody(e.target.value)}
+                          placeholder="Reply to client feedback..."
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-line bg-stage text-xs text-ink focus:outline-none focus:border-accent"
+                        />
+                        <button
+                          type="button"
+                          disabled={postingReply || !replyBody.trim()}
+                          onClick={() => handlePostAgencyReply(task.id)}
+                          className="px-3 py-1.5 rounded-xl bg-accent text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {postingReply ? "Sending..." : "Reply"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCycleTaskStatus(task.id, task.status)}
-                    className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase border cursor-pointer shrink-0 ${
-                      task.status === "done"
-                        ? "bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
-                        : task.status === "in_progress"
-                        ? "bg-amber-500/15 text-amber-600 border-amber-500/30"
-                        : "bg-stage text-mute border-line"
-                    }`}
-                  >
-                    {task.status.replace("_", " ")}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
