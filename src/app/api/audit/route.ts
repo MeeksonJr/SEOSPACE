@@ -108,9 +108,15 @@ export async function POST(req: NextRequest) {
       bodyExcerpt
     );
 
-    const reportToSave = existingSaved
-      ? { ...enrichedReport, id: existingId || existingSaved.id }
-      : existingId
+    const canReuseExistingId =
+      existingId &&
+      (!SAMPLE_AUDITS[existingId] ||
+        SAMPLE_AUDITS[existingId].domain.toLowerCase() ===
+          enrichedReport.domain.toLowerCase());
+
+    const reportToSave = existingSaved && canReuseExistingId
+      ? { ...enrichedReport, id: existingId }
+      : canReuseExistingId
       ? { ...enrichedReport, id: existingId }
       : enrichedReport;
 

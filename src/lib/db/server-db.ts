@@ -370,6 +370,12 @@ export async function upsertWhiteLabelToSupabase(
         id: ownerId || "default",
         ...(ownerId ? { owner_id: ownerId } : {}),
         agency_slug: cleanSlug,
+        ...(config.customDomain !== undefined
+          ? {
+              custom_domain: config.customDomain || null,
+              custom_domain_verified: Boolean(config.customDomainVerified),
+            }
+          : {}),
         agency_name: config.agencyName,
         logo_text: config.logoText || config.agencyName,
         primary_color: config.primaryColor,

@@ -134,6 +134,47 @@ function DashboardContent() {
   const [copiedWidget, setCopiedWidget] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [webhookStatus, setWebhookStatus] = useState<string | null>(null);
+  const [verifyingDomain, setVerifyingDomain] = useState(false);
+  const [customDomainFeedback, setCustomDomainFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
+  async function handleVerifyCustomDomain() {
+    setVerifyingDomain(true);
+    setCustomDomainFeedback(null);
+    try {
+      const res = await fetch("/api/whitelabel/domain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customDomain: whiteLabel.customDomain || "" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCustomDomainFeedback({
+          ok: false,
+          text: data?.error || "Failed to verify domain.",
+        });
+      } else {
+        setWhiteLabel((prev) => ({
+          ...prev,
+          customDomain: data.customDomain,
+          customDomainVerified: Boolean(data.verified),
+        }));
+        setCustomDomainFeedback({
+          ok: Boolean(data.verified),
+          text: data.instructions || "Saved.",
+        });
+      }
+    } catch {
+      setCustomDomainFeedback({
+        ok: false,
+        text: "Network error checking DNS.",
+      });
+    } finally {
+      setVerifyingDomain(false);
+    }
+  }
 
   // Live URL Scanner inside Dashboard
   const [scanUrl, setScanUrl] = useState("");
@@ -2675,6 +2716,64 @@ function DashboardContent() {
                       "agency"}
                     /&lt;report-id&gt;
                   </div>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl bg-stage border border-line space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-ink">
+                        Custom Client Portal Domain (CNAME)
+                      </label>
+                      <p className="text-[11px] text-mute">
+                        Point a subdomain like <code className="font-mono text-ink">reports.youragency.com</code> to <code className="font-mono text-accent">cname.vercel-dns.com</code> to serve portals on your own domain.
+                      </p>
+                    </div>
+                    {whiteLabel.customDomain && (
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                          whiteLabel.customDomainVerified
+                            ? "bg-emerald-500/15 text-emerald-700"
+                            : "bg-amber-500/15 text-amber-700"
+                        }`}
+                      >
+                        {whiteLabel.customDomainVerified ? "DNS Verified ✓" : "Pending DNS"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={whiteLabel.customDomain || ""}
+                      onChange={(e) =>
+                        setWhiteLabel({
+                          ...whiteLabel,
+                          customDomain: e.target.value.trim().toLowerCase(),
+                          customDomainVerified: false,
+                        })
+                      }
+                      placeholder="reports.youragency.com"
+                      className="flex-1 px-4 py-2 rounded-xl border border-line bg-card text-ink font-mono text-xs focus:outline-none focus:border-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleVerifyCustomDomain}
+                      disabled={verifyingDomain}
+                      className="sp-btn sp-btn-primary text-xs px-4 py-2 cursor-pointer disabled:opacity-60 shrink-0"
+                    >
+                      {verifyingDomain ? "Checking DNS..." : "Save & Verify DNS"}
+                    </button>
+                  </div>
+                  {customDomainFeedback && (
+                    <div
+                      className={`text-[11px] font-semibold ${
+                        customDomainFeedback.ok
+                          ? "text-emerald-700"
+                          : "text-amber-700"
+                      }`}
+                    >
+                      {customDomainFeedback.text}
+                    </div>
+                  )}
                 </div>
 
                 <div>

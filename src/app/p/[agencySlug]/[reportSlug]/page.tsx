@@ -179,7 +179,7 @@ export default function BrandedClientPortalPage() {
   const findings = (report.checks || []).filter((c) => c.status !== "pass").slice(0, 10);
 
   return (
-    <div className="min-h-screen bg-[#efece4] text-[#141413] font-sans">
+    <div className="min-h-screen bg-[#efece4] print:bg-white print:min-h-0 text-[#141413] font-sans">
       <header className="sticky top-0 z-30 bg-[#faf8f3]/95 backdrop-blur-md border-b border-[#d3cec1] print:hidden">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -224,9 +224,9 @@ export default function BrandedClientPortalPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-5 sm:px-8 py-8 space-y-6">
+      <main className="max-w-6xl mx-auto px-5 sm:px-8 py-8 space-y-6 print-full print:py-2">
         {/* Hero Score Card */}
-        <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] p-6 sm:p-8 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <section className="print-avoid-break rounded-3xl border border-[#d3cec1] bg-[#faf8f3] print:bg-white p-6 sm:p-8 shadow-xs print:shadow-none grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-4 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#e4e0d5] border border-[#d3cec1] text-center">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#58544c] font-bold">
               Overall Health Score
@@ -259,11 +259,11 @@ export default function BrandedClientPortalPage() {
 
         {/* 5 Pillars */}
         {pillarList.length > 0 && (
-          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-5 gap-3">
             {pillarList.map(([key, val]) => (
               <div
                 key={key}
-                className="rounded-2xl border border-[#d3cec1] bg-[#faf8f3] p-4 space-y-1.5"
+                className="print-avoid-break rounded-2xl border border-[#d3cec1] bg-[#faf8f3] print:bg-white p-4 space-y-1.5"
               >
                 <div className="text-[11px] font-mono uppercase text-[#58544c] truncate">
                   {val?.label || key}
@@ -278,7 +278,7 @@ export default function BrandedClientPortalPage() {
         )}
 
         {/* Score Progression Timeline */}
-        <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] p-6 space-y-4">
+        <section className="print-avoid-break rounded-3xl border border-[#d3cec1] bg-[#faf8f3] print:bg-white p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4" style={{ color: primaryColor }} />
@@ -330,7 +330,7 @@ export default function BrandedClientPortalPage() {
         </section>
 
         {/* Remediation Progress Checklist */}
-        <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] p-6 space-y-4">
+        <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] print:bg-white p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold">Remediation Progress Checklist</h2>
             <div className="flex items-center gap-2 text-[11px] font-mono">
@@ -357,7 +357,7 @@ export default function BrandedClientPortalPage() {
                 const isApproved = taskComments.some((c) => c.approved);
                 const isFormOpen = activeCommentTaskId === task.id;
                 return (
-                  <div key={task.id} className="py-3 space-y-2.5 text-xs">
+                  <div key={task.id} className="print-avoid-break py-3 space-y-2.5 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {task.status === "done" ? (
@@ -470,13 +470,13 @@ export default function BrandedClientPortalPage() {
 
         {/* Priority Findings */}
         {findings.length > 0 && (
-          <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] p-6 space-y-3">
+          <section className="rounded-3xl border border-[#d3cec1] bg-[#faf8f3] print:bg-white p-6 space-y-3">
             <h2 className="text-base font-bold">Priority Audit Findings</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3">
               {findings.map((check, i) => (
                 <div
                   key={check.id || i}
-                  className="p-4 rounded-2xl border border-[#d3cec1] bg-white space-y-1.5"
+                  className="print-avoid-break p-4 rounded-2xl border border-[#d3cec1] bg-white space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#141413]">

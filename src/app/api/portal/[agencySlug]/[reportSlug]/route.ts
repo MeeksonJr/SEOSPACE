@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSupabaseAdmin } from "@/lib/supabase/client";
 import { findAuditInServerDbAsync } from "@/lib/db/server-db";
+import { SAMPLE_AUDITS } from "@/lib/sample-audits";
 
 export async function GET(
   _req: NextRequest,
@@ -50,7 +51,16 @@ export async function GET(
       ).data;
 
     if (auditRow?.report_payload) {
-      report = auditRow.report_payload as Record<string, unknown>;
+      const sampleMatch = SAMPLE_AUDITS[reportSlug];
+      const payload = auditRow.report_payload as Record<string, unknown>;
+      if (
+        !sampleMatch ||
+        String(payload.domain || "").toLowerCase() === sampleMatch.domain.toLowerCase()
+      ) {
+        report = payload;
+      } else {
+        report = sampleMatch as unknown as Record<string, unknown>;
+      }
     }
 
     const targetAuditId = String(auditRow?.id || reportSlug);

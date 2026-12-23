@@ -217,8 +217,19 @@ html:not(.sp-js) [data-reveal] { opacity: 1; transform: none; }
     print-color-adjust: exact !important;
   }
   html, body, .sp-page, .bg-paper {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #121214 !important;
+  }
+  .print-full {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
   /* Force high-contrast crisp text in print regardless of user theme mode */
   html[data-theme="dark"], body[data-theme="dark"] {
