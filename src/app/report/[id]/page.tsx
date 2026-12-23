@@ -121,6 +121,16 @@ function ReportContent() {
   const [replyTaskId, setReplyTaskId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [postingReply, setPostingReply] = useState(false);
+  const [publishConnections, setPublishConnections] = useState<
+    Array<{ id: string; provider: string; label: string }>
+  >([]);
+  const [selectedPublishConnId, setSelectedPublishConnId] = useState("");
+  const [publishingFix, setPublishingFix] = useState(false);
+  const [publishResult, setPublishResult] = useState<{
+    ok: boolean;
+    text: string;
+    url?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!user.authenticated || !reportId) return;
@@ -129,13 +139,65 @@ function ReportContent() {
         .then((r) => (r.ok ? r.json() : null)),
       fetch(`/api/tasks/comments?auditId=${encodeURIComponent(reportId)}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/publish/connections", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([tasksData, commentsData]) => {
+      .then(([tasksData, commentsData, pubData]) => {
         if (Array.isArray(tasksData?.tasks)) setActionTasks(tasksData.tasks);
         if (Array.isArray(commentsData?.comments)) setTaskComments(commentsData.comments);
+        if (Array.isArray(pubData?.connections) && pubData.connections.length > 0) {
+          setPublishConnections(pubData.connections);
+          setSelectedPublishConnId(pubData.connections[0].id);
+        }
       })
       .catch(() => {});
   }, [user.authenticated, reportId]);
+
+  async function handlePublishFix(
+    patchType: "schema" | "llms" | "robots" | "nextjs",
+    code: string
+  ) {
+    if (!selectedPublishConnId) return;
+    setPublishingFix(true);
+    setPublishResult(null);
+    const targetType =
+      patchType === "schema"
+        ? "json_ld"
+        : patchType === "llms"
+        ? "llms_txt"
+        : patchType === "robots"
+        ? "robots_txt"
+        : "nextjs";
+    try {
+      const res = await fetch("/api/publish/deploy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          connectionId: selectedPublishConnId,
+          targetType,
+          title: `${report.domain} ${patchType} update`,
+          content: code,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPublishResult({ ok: false, text: data?.error || "Publish failed." });
+      } else {
+        setPublishResult({
+          ok: true,
+          text:
+            data.provider === "github"
+              ? `Opened GitHub Pull Request #${data.prNumber || ""}!`
+              : "Created WordPress Draft!",
+          url: data.url,
+        });
+      }
+    } catch {
+      setPublishResult({ ok: false, text: "Network error publishing fix." });
+    } finally {
+      setPublishingFix(false);
+    }
+  }
 
   async function handlePostAgencyReply(taskId: string) {
     if (!replyBody.trim()) return;
@@ -1550,28 +1612,83 @@ export const metadata: Metadata = {
                     <span className="text-xs font-mono font-bold text-ink">{filename}</span>
                     <p className="text-xs text-mute mt-0.5">{desc}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(code);
-                      setCopiedPatch(activePatchTab);
-                      setTimeout(() => setCopiedPatch(null), 2000);
-                    }}
-                    className="sp-btn sp-btn-ghost !py-1.5 !px-3 text-xs font-mono font-medium flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                  >
-                    {copiedPatch === activePatchTab ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                        <span className="text-emerald-600 dark:text-emerald-400">Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy Code</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    {publishConnections.length > 0 ? (
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={selectedPublishConnId}
+                          onChange={(e) => setSelectedPublishConnId(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-xl border border-line bg-stage text-ink text-xs font-mono"
+                        >
+                          {publishConnections.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.provider === "github" ? "GitHub: " : "WP: "}
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={publishingFix}
+                          onClick={() => handlePublishFix(activePatchTab, code)}
+                          className="sp-btn sp-btn-primary !py-1.5 !px-3 text-xs font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {publishingFix ? "Deploying..." : "1-Click Publish →"}
+                        </button>
+                      </div>
+                    ) : user.authenticated ? (
+                      <Link
+                        href="/dashboard?tab=whitelabel"
+                        className="text-[11px] font-semibold text-accent hover:underline px-2"
+                      >
+                        Connect GitHub / WordPress ↗
+                      </Link>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(code);
+                        setCopiedPatch(activePatchTab);
+                        setTimeout(() => setCopiedPatch(null), 2000);
+                      }}
+                      className="sp-btn sp-btn-ghost !py-1.5 !px-3 text-xs font-mono font-medium flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedPatch === activePatchTab ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <span className="text-emerald-600 dark:text-emerald-400">Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Code</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
+                {publishResult && (
+                  <div
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 ${
+                      publishResult.ok
+                        ? "bg-emerald-500/15 text-emerald-700 border border-emerald-500/30"
+                        : "bg-rose-500/15 text-rose-600 border border-rose-500/30"
+                    }`}
+                  >
+                    <span>{publishResult.text}</span>
+                    {publishResult.url && (
+                      <a
+                        href={publishResult.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-bold"
+                      >
+                        Open Live ↗
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 <pre className="p-4 rounded-2xl bg-stage border border-line text-xs font-mono text-ink overflow-x-auto leading-relaxed max-h-72">
                   <code>{code}</code>

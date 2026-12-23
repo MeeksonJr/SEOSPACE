@@ -94,6 +94,7 @@ import { EmbeddedDocsPanel } from "@/components/dashboard/EmbeddedDocsPanel";
 import { EmbeddedEmailsPanel } from "@/components/dashboard/EmbeddedEmailsPanel";
 import { EmbeddedTeamPanel } from "@/components/dashboard/EmbeddedTeamPanel";
 import { EmbeddedAnalyticsPanel } from "@/components/dashboard/EmbeddedAnalyticsPanel";
+import { EmbeddedPublishConnections } from "@/components/dashboard/EmbeddedPublishConnections";
 import {
   WorkspaceSidebar,
   WorkspaceTab,
@@ -3070,6 +3071,8 @@ function DashboardContent() {
                 </p>
               </div>
             </div>
+
+            <EmbeddedPublishConnections />
           </div>
           )
         )}
